@@ -14,11 +14,14 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
-// Handle 401 — redirect to login
+// Handle 401 — redirect to login, EXCEPT on login/register attempts,
+// so a wrong password shows its error message instead of reloading the page
 api.interceptors.response.use(
   res => res,
   async (err) => {
-    if (err.response?.status === 401) {
+    const url = err.config?.url || ''
+    const isAuthAttempt = url.includes('/auth/login') || url.includes('/auth/register')
+    if (err.response?.status === 401 && !isAuthAttempt) {
       await supabase.auth.signOut()
       window.location.href = '/login'
     }

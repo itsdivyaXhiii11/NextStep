@@ -37,6 +37,14 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const { data } = await api.post('/auth/login', { email, password })
+
+    // Store the session so every later API call carries the auth header
+    const { error } = await supabase.auth.setSession({
+      access_token: data.token,
+      refresh_token: data.refreshToken,
+    })
+    if (error) throw error
+
     setUser(data.user)
     return data.user
   }
