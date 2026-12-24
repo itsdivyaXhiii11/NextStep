@@ -16,6 +16,7 @@ import FacultyRequests     from './pages/faculty/Requests'
 import FacultyProfile      from './pages/faculty/Profile'
 
 import CoordDashboard  from './pages/coordinator/Dashboard'
+import CoordRequests   from './pages/coordinator/Requests'
 import CoordReports    from './pages/coordinator/Reports'
 import CoordUsers      from './pages/coordinator/Users'
 
@@ -62,6 +63,7 @@ export default function App() {
 
           {/* Coordinator */}
           <Route path="/coordinator" element={<PrivateRoute roles={['coordinator']}><CoordDashboard /></PrivateRoute>} />
+          <Route path="/coordinator/requests" element={<PrivateRoute roles={['coordinator']}><CoordRequests /></PrivateRoute>} />
           <Route path="/coordinator/reports" element={<PrivateRoute roles={['coordinator']}><CoordReports /></PrivateRoute>} />
           <Route path="/coordinator/users" element={<PrivateRoute roles={['coordinator']}><CoordUsers /></PrivateRoute>} />
 

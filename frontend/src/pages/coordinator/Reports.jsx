@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, BarChart2, Users, Download, Filter } from 'lucide-react'
+import { LayoutDashboard, List, BarChart2, Users, Download, Filter } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
 const NAV = [
-  { to: '/coordinator',         label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/coordinator/reports', label: 'Reports',   icon: BarChart2 },
-  { to: '/coordinator/users',   label: 'Users',     icon: Users },
+  { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/coordinator/requests', label: 'Requests',  icon: List },
+  { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
+  { to: '/coordinator/users',    label: 'Users',     icon: Users },
 ]
 
-const BRANCHES = ['', 'CSE', 'ISE', 'ECE', 'EEE', 'ME', 'Civil', 'AI & ML', 'Data Science']
+const BRANCHES = ['CSE', 'ISE', 'ECE', 'EEE', 'ME', 'Civil', 'AI & ML', 'Data Science']
+
+function csvCell(value) {
+  if (value === null || value === undefined) return '""'
+  // Escape embedded quotes by doubling them, then wrap the value in quotes
+  return `"${String(value).replace(/"/g, '""')}"`
+}
+
+function formatDate(value) {
+  if (!value) return ''
+  return new Date(value).toLocaleDateString('en-IN')
+}
 
 export default function CoordReports() {
   const [data, setData] = useState([])
@@ -31,17 +43,23 @@ export default function CoordReports() {
 
   function exportCSV() {
     if (!data.length) return
-    const headers = ['Student', 'USN', 'Branch', 'Faculty', 'Purpose', 'Institution', 'Status', 'Date', 'Placement']
+    const headers = [
+      'Student', 'USN', 'Branch', 'Batch', 'Faculty',
+      'Purpose', 'Institution', 'Program', 'Status',
+      'Request Date', 'Decision Date', 'Placement Status',
+      'Company', 'Package (LPA)', 'Program Admitted',
+    ]
     const rows = data.map(r => [
-      r.student?.name, r.student?.usn, r.student?.branch,
-      r.faculty?.name, r.purpose, r.institution_name,
-      r.status, new Date(r.created_at).toLocaleDateString('en-IN'),
-      r.placement_status || ''
+      r.student?.name, r.student?.usn, r.student?.branch, r.student?.batch,
+      r.faculty?.name, r.purpose, r.institution_name, r.program_name,
+      r.status, formatDate(r.created_at), formatDate(r.decision_at || r.approved_at),
+      r.placement_status, r.company_name, r.package_lpa, r.program_admitted,
     ])
-    const csv = [headers, ...rows].map(row => row.map(v => `"${v || ''}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
+    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
-    const a = document.createElement('a'); a.href = url; a.download = 'nextstep_report.csv'; a.click()
+    const a = document.createElement('a')
+    a.href = url; a.download = 'nextstep_report.csv'; a.click()
     URL.revokeObjectURL(url)
   }
 
@@ -57,13 +75,17 @@ export default function CoordReports() {
               <label className="form-label">Status</label>
               <select className="form-select" value={filters.status} onChange={e => set('status', e.target.value)}>
                 <option value="">All</option>
-                <option>pending</option><option>approved</option><option>rejected</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="withdrawn">Withdrawn</option>
               </select>
             </div>
             <div>
               <label className="form-label">Branch</label>
               <select className="form-select" value={filters.branch} onChange={e => set('branch', e.target.value)}>
-                {BRANCHES.map(b => <option key={b} value={b}>{b || 'All'}</option>)}
+                <option value="">All</option>
+                {BRANCHES.map(b => <option key={b} value={b}>{b}</option>)}
               </select>
             </div>
             <div>
@@ -92,8 +114,8 @@ export default function CoordReports() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
-                  {['Student', 'USN', 'Branch', 'Faculty', 'Purpose', 'Status', 'Date'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</th>
+                  {['Student', 'USN', 'Branch', 'Faculty', 'Purpose', 'Institution', 'Status', 'Decision Date', 'Placement'].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -105,10 +127,12 @@ export default function CoordReports() {
                     <td className="px-4 py-3 text-gray-500">{r.student?.branch}</td>
                     <td className="px-4 py-3 text-gray-600">{r.faculty?.name}</td>
                     <td className="px-4 py-3 text-gray-600 max-w-[140px] truncate">{r.purpose}</td>
+                    <td className="px-4 py-3 text-gray-600 max-w-[160px] truncate">{r.institution_name || '—'}</td>
                     <td className="px-4 py-3">
-                      <span className={r.status === 'pending' ? 'badge-pending' : r.status === 'approved' ? 'badge-approved' : 'badge-rejected'}>{r.status}</span>
+                      <span className={r.status === 'pending' ? 'badge-pending' : r.status === 'approved' ? 'badge-approved' : r.status === 'withdrawn' ? 'badge bg-gray-100 text-gray-600' : 'badge-rejected'}>{r.status}</span>
                     </td>
-                    <td className="px-4 py-3 text-gray-400 text-xs">{new Date(r.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">{formatDate(r.decision_at || r.approved_at) || '—'}</td>
+                    <td className="px-4 py-3 text-gray-600 text-xs">{r.placement_status || '—'}</td>
                   </tr>
                 ))}
               </tbody>

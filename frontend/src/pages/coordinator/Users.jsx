@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, BarChart2, Users, Search } from 'lucide-react'
+import { LayoutDashboard, List, BarChart2, Users, Search } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 
 const NAV = [
-  { to: '/coordinator',         label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/coordinator/reports', label: 'Reports',   icon: BarChart2 },
-  { to: '/coordinator/users',   label: 'Users',     icon: Users },
+  { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/coordinator/requests', label: 'Requests',  icon: List },
+  { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
+  { to: '/coordinator/users',    label: 'Users',     icon: Users },
 ]
 
 export default function CoordUsers() {
