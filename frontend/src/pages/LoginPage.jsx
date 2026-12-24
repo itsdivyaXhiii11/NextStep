@@ -50,7 +50,10 @@ export default function LoginPage() {
                 value={form.email} onChange={e => set('email', e.target.value)} required />
             </div>
             <div>
-              <label className="form-label">Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="form-label mb-0">Password</label>
+                <Link to="/forgot-password" className="text-xs text-primary font-medium hover:underline">Forgot password?</Link>
+              </div>
               <div className="relative">
                 <input type={showPw ? 'text' : 'password'} className="form-input pr-10"
                   placeholder="Your password" value={form.password}

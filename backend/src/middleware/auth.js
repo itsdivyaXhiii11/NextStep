@@ -1,5 +1,13 @@
 const { createClient } = require('@supabase/supabase-js');
 
+const READ_ONLY_BLOCKED_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+function statusError(status) {
+  if (status === 'pending') return 'Account is pending admin approval.';
+  if (status === 'deactivated') return 'Account deactivated. Contact admin.';
+  return null;
+}
+
 async function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -30,6 +38,15 @@ async function authMiddleware(req, res, next) {
     return res.status(401).json({ error: 'User profile not found' });
   }
 
+  const blocked = statusError(profile.status);
+  if (blocked) {
+    return res.status(403).json({ error: blocked });
+  }
+
+  if (profile.status === 'readonly' && READ_ONLY_BLOCKED_METHODS.includes(req.method)) {
+    return res.status(403).json({ error: 'Account is read-only. Contact admin to make changes.' });
+  }
+
   req.user = { ...user, ...profile };
   next();
 }
@@ -43,4 +60,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { authMiddleware, requireRole };
+module.exports = { authMiddleware, requireRole, statusError };

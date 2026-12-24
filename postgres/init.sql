@@ -98,20 +98,26 @@ ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lor_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
--- Users RLS: anyone can read, service role bypasses all
-CREATE POLICY "Users visible to all authenticated" ON users FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Users update own profile" ON users FOR UPDATE TO authenticated USING (auth.uid() = id);
+-- All application writes go through the Express API using the service role.
+-- Direct client roles only get read access to rows they are allowed to see.
+CREATE POLICY "Users visible to authenticated" ON users FOR SELECT TO authenticated USING (true);
 
--- LOR RLS
-CREATE POLICY "Students see own LORs" ON lor_requests FOR SELECT TO authenticated
-  USING (student_id = auth.uid() OR faculty_id = auth.uid());
-CREATE POLICY "Students insert own LORs" ON lor_requests FOR INSERT TO authenticated
-  WITH CHECK (student_id = auth.uid());
-CREATE POLICY "Faculty update assigned LORs" ON lor_requests FOR UPDATE TO authenticated
-  USING (faculty_id = auth.uid() OR student_id = auth.uid());
+-- LOR RLS: students see own requests, faculty see assigned requests,
+-- coordinators and admins see all requests.
+CREATE POLICY "Users see permitted LORs" ON lor_requests FOR SELECT TO authenticated
+  USING (
+    student_id = auth.uid()
+    OR faculty_id = auth.uid()
+    OR EXISTS (
+      SELECT 1 FROM users
+      WHERE users.id = auth.uid()
+        AND users.role IN ('coordinator', 'admin')
+        AND users.status IN ('active', 'readonly')
+    )
+  );
 
--- Notifications RLS
-CREATE POLICY "Users see own notifications" ON notifications FOR ALL TO authenticated
+-- Notifications RLS: own notifications only
+CREATE POLICY "Users see own notifications" ON notifications FOR SELECT TO authenticated
   USING (user_id = auth.uid());
 
 -- Seed: default admin (update email/password after setup)
