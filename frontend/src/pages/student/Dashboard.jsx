@@ -35,7 +35,7 @@ export default function StudentDashboard() {
         {/* Welcome */}
         <div className="card p-5 bg-gradient-to-r from-primary to-primary-light text-white">
           <p className="text-primary-soft/70 text-sm mb-1">Good day,</p>
-          <h2 className="font-display text-2xl font-semibold">{user?.name} 👋</h2>
+          <h2 className="font-display text-2xl font-semibold">{user?.name}</h2>
           <p className="text-primary-soft/80 text-sm mt-1">{user?.usn} · {user?.branch} · Batch {user?.batch}</p>
           <Link to="/student/new" className="inline-flex items-center gap-2 mt-4 bg-white text-primary text-sm font-medium px-4 py-2 rounded-xl hover:bg-primary-soft transition-colors">
             <PlusCircle size={15} /> New LOR Request

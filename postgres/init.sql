@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Roles enum
 CREATE TYPE user_role AS ENUM ('student', 'faculty', 'coordinator', 'admin');
-CREATE TYPE user_status AS ENUM ('active', 'readonly', 'deactivated');
+CREATE TYPE user_status AS ENUM ('active', 'pending', 'readonly', 'deactivated');
 CREATE TYPE lor_status AS ENUM ('pending', 'approved', 'rejected', 'withdrawn');
 CREATE TYPE placement_status AS ENUM ('placed', 'higher_studies', 'not_placed', 'pending');
 
@@ -50,6 +50,10 @@ CREATE TABLE lor_requests (
   faculty_remarks TEXT,
   decision_at TIMESTAMPTZ,
   approved_at TIMESTAMPTZ,
+  withdrawn_at TIMESTAMPTZ,
+  letter_template TEXT,
+  letter_body TEXT,
+  last_reminder_at TIMESTAMPTZ,
   -- Outcome
   placement_status placement_status,
   company_name TEXT,

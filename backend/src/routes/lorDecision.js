@@ -160,7 +160,7 @@ router.patch('/:id/decision', authMiddleware, requireRole('faculty'), async (req
     if (decision === 'approved') {
       await notify(sb, {
         userId: saved.student_id,
-        title: 'LOR Approved 🎉',
+        title: 'LOR Approved',
         message: `Your LOR request for ${saved.institution_name || saved.purpose} has been approved. You can download the PDF now.`,
         type: 'lor',
         lorId: saved.id,

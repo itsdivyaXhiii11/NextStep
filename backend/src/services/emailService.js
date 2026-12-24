@@ -79,7 +79,7 @@ async function sendLORApproved(studentEmail, studentName, lor, pdfUrl) {
     ${pdfUrl ? `<p style="margin:18px 0;"><a href="${escapeHtml(pdfUrl)}" style="background:#2563EB;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Download Your LOR</a></p>` : ''}
     <p>Best wishes for your journey ahead!</p>
     <p>— GSSS NextStep</p>`;
-  await send(studentEmail, 'Your LOR has been Approved ✅', layout('LOR Approved', body));
+  await send(studentEmail, 'Your LOR has been approved', layout('LOR Approved', body));
 }
 
 async function sendLORRejected(studentEmail, studentName, lor, remarks) {
@@ -128,7 +128,7 @@ async function sendAccountApproved(email, name) {
     <p>Dear ${escapeHtml(name)},</p>
     <p>Your GSSS NextStep account has been <b>approved</b>. You can now sign in and start using the portal.</p>
     <p>— GSSS NextStep</p>`;
-  await send(email, 'Your GSSS NextStep account has been approved ✅', layout('Account Approved', body));
+  await send(email, 'Your GSSS NextStep account has been approved', layout('Account Approved', body));
 }
 
 async function sendAccountRejected(email, name, reason) {
