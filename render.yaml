@@ -2,9 +2,11 @@ services:
   - type: web
     name: nextstep-api
     env: node
+    plan: free
     rootDir: backend
     buildCommand: npm install
     startCommand: node src/index.js
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
