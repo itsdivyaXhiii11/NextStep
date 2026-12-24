@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   GraduationCap, FileText, Users, ArrowRight, Building2, CheckCircle2,
-  FileCheck2, TrendingUp, ShieldCheck, Bell, Download, BarChart3,
+  FileCheck2, TrendingUp,
 } from 'lucide-react'
 import api from '../utils/api'
 import campusImg from '../assets/gsss-campus.jpg'
@@ -70,13 +70,6 @@ export default function LandingPage() {
     { n: '02', title: 'Faculty reviews', desc: 'Your faculty receives an instant notification and can approve or decline with remarks.' },
     { n: '03', title: 'PDF is generated', desc: 'On approval, a polished LOR PDF is generated automatically and stored securely.' },
     { n: '04', title: 'Update your outcome', desc: 'Placed or admitted? Update your outcome so the college can track your success.' },
-  ]
-
-  const highlights = [
-    { icon: ShieldCheck, title: 'Role-based access', desc: 'Secure sign-in with approval checks for every account.' },
-    { icon: Bell,        title: 'Instant updates',    desc: 'Notifications keep students and faculty in sync.' },
-    { icon: Download,    title: 'Ready-to-use PDFs',  desc: 'Signed letters generated with a consistent layout.' },
-    { icon: BarChart3,   title: 'Clear reporting',    desc: 'Department insights and CSV exports for coordinators.' },
   ]
 
   return (
@@ -206,25 +199,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Highlights */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-6 pb-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {highlights.map(item => (
-            <div key={item.title} className="flex items-start gap-3 rounded-2xl bg-white/60 border border-white/80 px-4 py-4">
-              <div className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
-                <item.icon size={16} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-slate-800">{item.title}</p>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* How it works */}
-      <section className="mt-14 bg-white/65 border-y border-slate-200/60">
+      <section className="bg-white/65 border-y border-slate-200/60">
         <div className="max-w-6xl mx-auto px-5 sm:px-6 py-16 sm:py-20">
           <div className="max-w-2xl mb-9">
             <p className="text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">How it works</p>
