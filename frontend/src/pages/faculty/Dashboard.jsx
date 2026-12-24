@@ -68,9 +68,12 @@ export default function FacultyDashboard() {
           ) : (
             <div className="space-y-2.5">
               {stats.requests.slice(0, 5).map((r, i) => (
-                <div key={i} className="flex items-center justify-between py-2.5 border-b border-gray-50 last:border-0">
-                  <p className="text-sm text-gray-700">{r.purpose}</p>
-                  <span className={r.status === 'pending' ? 'badge-pending' : r.status === 'approved' ? 'badge-approved' : 'badge-rejected'}>{r.status}</span>
+                <div key={r.id || i} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-50 last:border-0">
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-800 font-medium truncate">{r.student?.name || 'Student'}</p>
+                    <p className="text-xs text-gray-400 truncate">{r.institution_name || r.purpose}</p>
+                  </div>
+                  <span className={r.status === 'pending' ? 'badge-pending' : r.status === 'approved' ? 'badge-approved' : r.status === 'withdrawn' ? 'badge bg-gray-100 text-gray-600' : 'badge-rejected'}>{r.status}</span>
                 </div>
               ))}
             </div>

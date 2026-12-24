@@ -1,7 +1,6 @@
 const router = require('express').Router();
 const multer = require('multer');
 const { authMiddleware, requireRole } = require('../middleware/auth');
-const pdfService = require('../services/pdfService');
 const emailService = require('../services/emailService');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -98,62 +97,6 @@ router.get('/:id', authMiddleware, async (req, res) => {
 
   if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
   res.json(data);
-});
-
-// Faculty: approve or reject
-router.patch('/:id/decision', authMiddleware, requireRole('faculty', 'coordinator', 'admin'), async (req, res) => {
-  const { decision, remarks } = req.body;
-  if (!['approved', 'rejected'].includes(decision)) return res.status(400).json({ error: 'Invalid decision' });
-
-  const sb = req.supabase;
-
-  try {
-    const updates = {
-      status: decision,
-      faculty_remarks: remarks || null,
-      decision_at: new Date()
-    };
-
-    if (decision === 'approved') updates.approved_at = new Date();
-
-    const { data: lor, error } = await sb.from('lor_requests')
-      .update(updates)
-      .eq('id', req.params.id)
-      .select(`*, student:users!lor_requests_student_id_fkey(*), faculty:users!lor_requests_faculty_id_fkey(*)`)
-      .single();
-
-    if (error) return res.status(400).json({ error: error.message });
-
-    // Generate PDF if approved
-    if (decision === 'approved') {
-      try {
-        const pdfBuffer = await pdfService.generateLOR(lor);
-        const path = `lors/${lor.id}/lor_${Date.now()}.pdf`;
-        await sb.storage.from('nextstep-files').upload(path, pdfBuffer, { contentType: 'application/pdf' });
-        const { data: urlData } = sb.storage.from('nextstep-files').getPublicUrl(path);
-
-        await sb.from('lor_requests').update({ pdf_url: urlData.publicUrl }).eq('id', lor.id);
-        lor.pdf_url = urlData.publicUrl;
-
-        // Email student
-        if (lor.student?.email) {
-          await emailService.sendLORApproved(lor.student.email, lor.student.name, lor, urlData.publicUrl);
-        }
-      } catch (pdfErr) {
-        req.logger.error('PDF generation error', { err: pdfErr.message });
-      }
-    } else {
-      // Email student about rejection
-      if (lor.student?.email) {
-        await emailService.sendLORRejected(lor.student.email, lor.student.name, lor, remarks);
-      }
-    }
-
-    res.json({ message: `LOR ${decision} successfully`, lor });
-  } catch (err) {
-    req.logger.error('Decision error', { err: err.message });
-    res.status(500).json({ error: 'Failed to process decision' });
-  }
 });
 
 // Student: update placement outcome
