@@ -28,8 +28,7 @@ export default function AdminDashboard() {
       .then(r => { if (!cancelled) setHealth({ state: r.data?.status === 'ok' ? 'ok' : 'degraded', time: r.data?.time }) })
       .catch(() => { if (!cancelled) setHealth({ state: 'degraded', time: null }) })
 
-    // Pending faculty approvals (depends on Member 1's 'pending' user status).
-    // If the endpoint isn't available yet, the card is simply hidden.
+    // Pending faculty approvals
     api.get('/admin/users?role=faculty&status=pending&limit=5')
       .then(r => { if (!cancelled) setPendingFaculty(r.data?.total ?? (r.data?.users?.length || 0)) })
       .catch(() => {})
@@ -80,7 +79,7 @@ export default function AdminDashboard() {
           </Link>
 
           {pendingFaculty !== null ? (
-            <Link to="/admin/users" className="card p-5 hover:shadow-md transition-all hover:-translate-y-0.5 group">
+            <Link to="/admin/users?status=pending" className="card p-5 hover:shadow-md transition-all hover:-translate-y-0.5 group">
               <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center mb-3">
                 <UserCheck size={18} className="text-amber-600" />
               </div>

@@ -76,7 +76,7 @@ export default function CoordUsers() {
                     </>}
                     <td className="px-4 py-3 text-gray-400 text-xs">{u.email}</td>
                     <td className="px-4 py-3">
-                      <span className={`badge ${u.status === 'active' ? 'badge-approved' : 'badge-rejected'}`}>{u.status}</span>
+                      <span className={`badge ${u.status === 'active' ? 'badge-approved' : u.status === 'pending' ? 'badge-pending' : u.status === 'readonly' ? 'badge bg-blue-50 text-blue-700' : 'badge-rejected'}`}>{u.status}</span>
                     </td>
                   </tr>
                 ))}

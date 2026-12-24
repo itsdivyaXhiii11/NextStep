@@ -26,8 +26,8 @@ export default function RegisterPage() {
     if (form.password.length < 8) return toast.error('Password must be at least 8 characters')
     setLoading(true)
     try {
-      await api.post('/auth/register', form)
-      toast.success('Account created! Please sign in.')
+      const { data } = await api.post('/auth/register', form)
+      toast.success(data.message || 'Account created! Please sign in.', { duration: 5000 })
       navigate('/login')
     } catch (err) {
       toast.error(err.response?.data?.error || 'Registration failed')

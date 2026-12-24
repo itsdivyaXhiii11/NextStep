@@ -35,6 +35,9 @@ NextStep digitizes the LOR workflow end to end: students submit requests with su
 
 ### Platform
 - Role-based access control using Supabase Auth and JWT validation.
+- Faculty signup approval workflow with admin approve or reject actions.
+- Account status enforcement for pending, active, read-only and deactivated users.
+- Forgot-password and password-reset flow using Supabase Auth.
 - In-app notification bell with unread counts and mark-read actions.
 - Transactional email templates for request, decision, withdrawal, reminder and account events.
 - Daily reminder job for requests pending longer than three days, once per 48 hours.
@@ -44,10 +47,10 @@ NextStep digitizes the LOR workflow end to end: students submit requests with su
 
 | Role | Capabilities |
 | --- | --- |
-| Student | Create and view own requests, withdraw pending requests, update outcomes, download PDFs |
-| Faculty | View assigned requests, draft and edit letters, approve or reject requests, view dashboard |
+| Student | Self-register, create and view own requests, withdraw pending requests, update outcomes, download PDFs |
+| Faculty | Register for admin approval, view assigned requests, draft and edit letters, approve or reject requests |
 | Coordinator | View all requests and analytics, export reports, view users |
-| Admin | Coordinator capabilities plus account administration and system health |
+| Admin | Approve or reject faculty accounts, manage user roles and statuses, view system health |
 
 ## Tech Stack
 
@@ -190,7 +193,7 @@ Open http://localhost:5173.
 
 | Area | Endpoints |
 | --- | --- |
-| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/refresh` |
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/refresh`, `POST /api/auth/forgot-password` |
 | Public | `GET /api/public/stats`, `GET /api/public/health`, `GET /health` |
 | LOR requests | `POST /api/lor`, `GET /api/lor`, `GET /api/lor/:id`, `GET /api/lor/:id/download` |
 | Student actions | `PATCH /api/lor/:id/withdraw`, `PATCH /api/lor/:id/outcome` |
@@ -198,7 +201,7 @@ Open http://localhost:5173.
 | Profile | `GET /api/profile`, `PATCH /api/profile`, `GET /api/profile/faculty` |
 | Notifications | `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` |
 | Analytics and reports | `GET /api/analytics/dashboard`, `GET /api/analytics/requests`, `GET /api/reports/export` |
-| Administration | `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `PATCH /api/admin/users/:id/role`, `GET /api/admin/stats` |
+| Administration | `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `PATCH /api/admin/users/:id/role`, `PATCH /api/admin/users/:id/approve`, `PATCH /api/admin/users/:id/reject`, `GET /api/admin/stats` |
 
 ## Deployment
 
@@ -228,6 +231,7 @@ vercel --prod
 
 ### Production notes
 
+- Add the production site URL and `<frontend-url>/reset-password` to Supabase Authentication > URL Configuration so password reset links redirect correctly.
 - Emails are skipped and logged when `RESEND_API_KEY` is `skip_for_now` or unset. Configure a verified Resend key and sender to enable delivery.
 - The Render free instance sleeps after inactivity. The first request may be slow, and scheduled reminders require the service to be awake.
 - Apply `postgres/init.sql` to every new Supabase project before starting the API.
