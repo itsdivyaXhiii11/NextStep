@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Mail } from 'lucide-react'
+import AuthShell from '../components/AuthShell'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
 
@@ -24,50 +25,43 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-white to-accent/5 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2.5 mb-6">
-            <div className="w-10 h-10 bg-primary rounded-2xl flex items-center justify-center shadow-lg shadow-primary/25">
-              <GraduationCap size={20} className="text-white" />
-            </div>
-            <span className="font-display text-xl font-semibold text-gray-900">NextStep</span>
-          </Link>
-          <h1 className="font-display text-2xl font-semibold text-gray-900">Reset your password</h1>
-          <p className="text-sm text-gray-500 mt-1">Enter your account email to receive a reset link</p>
-        </div>
-
-        <div className="card p-6">
-          {sent ? (
-            <div className="space-y-4 text-center">
-              <p className="text-sm text-gray-600 leading-relaxed">
-                If an account exists for <span className="font-medium text-gray-900">{email}</span>, a password reset link has been sent. Check your inbox and spam folder.
-              </p>
-              <Link to="/login" className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2">
-                <ArrowLeft size={16} /> Back to sign in
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="form-label">Email address</label>
-                <input type="email" className="form-input" placeholder="you@gsss.edu"
-                  value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
-              </div>
-              <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
-                {loading ? 'Sending link…' : 'Send reset link'}
-              </button>
-            </form>
-          )}
-        </div>
-
-        {!sent && (
-          <p className="text-center text-sm text-gray-500 mt-5">
-            Remembered your password?{' '}
-            <Link to="/login" className="text-primary font-medium hover:underline">Sign in</Link>
+    <AuthShell
+      title="Reset your password"
+      subtitle="Enter your account email and we will send you a reset link"
+      footer={!sent ? (
+        <>
+          Remembered your password?{' '}
+          <Link to="/login" className="text-primary font-semibold hover:underline">Sign in</Link>
+        </>
+      ) : null}
+    >
+      {sent ? (
+        <div className="space-y-4 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <Mail size={20} />
+          </div>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            If an account exists for <span className="font-semibold text-slate-900">{email}</span>, a password reset link has been sent. Check your inbox and spam folder.
           </p>
-        )}
-      </div>
-    </div>
+          <Link to="/login" className="btn-primary w-full py-3">
+            <ArrowLeft size={16} /> Back to sign in
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="form-label">Email address</label>
+            <div className="relative">
+              <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input type="email" className="form-input pl-10" placeholder="you@gsss.edu"
+                value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
+            </div>
+          </div>
+          <button type="submit" disabled={loading} className="btn-primary w-full py-3">
+            {loading ? 'Sending link…' : 'Send reset link'}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   )
 }
