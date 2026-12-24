@@ -13,9 +13,10 @@ const NAV = [
 ]
 
 const STATUS_BADGE = {
-  pending:  <span className="badge-pending">Pending</span>,
-  approved: <span className="badge-approved">Approved</span>,
-  rejected: <span className="badge-rejected">Rejected</span>,
+  pending:   <span className="badge-pending">Pending</span>,
+  approved:  <span className="badge-approved">Approved</span>,
+  rejected:  <span className="badge-rejected">Rejected</span>,
+  withdrawn: <span className="badge bg-gray-100 text-gray-600">Withdrawn</span>,
 }
 
 export default function StudentDashboard() {
@@ -85,7 +86,7 @@ export default function StudentDashboard() {
           ) : (
             <div className="space-y-2.5">
               {stats.requests.slice(0, 5).map(r => (
-                <div key={r.id || Math.random()} className="flex items-center justify-between py-2.5 border-b border-gray-50 last:border-0">
+                <div key={r.id} className="flex items-center justify-between py-2.5 border-b border-gray-50 last:border-0">
                   <div>
                     <p className="text-sm font-medium text-gray-800">{r.institution_name || r.purpose}</p>
                     <p className="text-xs text-gray-400 mt-0.5">{new Date(r.created_at).toLocaleDateString('en-IN')}</p>

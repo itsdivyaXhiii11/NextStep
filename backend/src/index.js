@@ -48,6 +48,7 @@ app.use('/api/lor', require('./routes/lorDecision'));
 app.use('/api/profile', require('./routes/profile'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/analytics', require('./routes/analytics'));
+app.use('/api/public', require('./routes/public'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/admin'));
 

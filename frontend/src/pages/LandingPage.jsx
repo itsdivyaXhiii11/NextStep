@@ -1,42 +1,57 @@
-import { Link } from 'react-router-dom'
-import { GraduationCap, FileText, CheckCircle, Users, ArrowRight, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { GraduationCap, FileText, Users, ArrowRight, Sparkles } from 'lucide-react'
+import api from '../utils/api'
 
-const STATS = [
-  { label: 'Letters Generated', end: 1284, suffix: '+' },
-  { label: 'Students Helped',   end: 847,  suffix: '+' },
-  { label: 'Approval Rate',     end: 96,   suffix: '%' },
-]
-
-function useCount(end, duration = 1800) {
-  const [val, setVal] = useState(0)
-  useEffect(() => {
-    let start = null
-    const step = ts => {
-      if (!start) start = ts
-      const progress = Math.min((ts - start) / duration, 1)
-      const ease = 1 - Math.pow(1 - progress, 3)
-      setVal(Math.floor(ease * end))
-      if (progress < 1) requestAnimationFrame(step)
-    }
-    const timeout = setTimeout(() => requestAnimationFrame(step), 400)
-    return () => clearTimeout(timeout)
-  }, [end, duration])
-  return val
-}
-
-function StatCard({ label, end, suffix, delay = 0 }) {
-  const val = useCount(end)
+function StatCard({ label, value }) {
   return (
     <div className="text-center">
-      <p className="text-3xl font-display font-semibold text-primary">{val.toLocaleString()}{suffix}</p>
+      <p className="text-3xl font-display font-semibold text-primary">
+        {value === null || value === undefined ? <span className="text-gray-200">—</span> : value}
+      </p>
       <p className="text-sm text-gray-500 mt-1">{label}</p>
     </div>
   )
 }
 
 export default function LandingPage() {
-  const [online] = useState(Math.floor(Math.random() * 15) + 8)
+  const [stats, setStats] = useState(null)
+
+  // Real counts from the database — no hardcoded or random numbers.
+  useEffect(() => {
+    let cancelled = false
+    api.get('/public/stats')
+      .then(r => { if (!cancelled) setStats(r.data) })
+      .catch(() => { /* stats simply show dashes if unavailable */ })
+    return () => { cancelled = true }
+  }, [])
+
+  const statCards = [
+    { label: 'Letters Generated', value: stats ? Number(stats.letters || 0).toLocaleString('en-IN') : null },
+    { label: 'Students Helped',   value: stats ? Number(stats.students || 0).toLocaleString('en-IN') : null },
+    { label: 'Approval Rate',     value: stats ? `${stats.approvalRate || 0}%` : null },
+  ]
+
+  const roleCards = [
+    {
+      role: 'Student', icon: GraduationCap, color: 'bg-violet-50 text-violet-600',
+      desc: 'Request LORs, track status, download PDFs',
+      count: stats ? `${stats.students} active student${stats.students === 1 ? '' : 's'}` : '',
+      to: '/register',
+    },
+    {
+      role: 'Faculty', icon: FileText, color: 'bg-amber-50 text-amber-600',
+      desc: 'Review requests and approve with one click',
+      count: stats ? `${stats.faculty} active faculty` : '',
+      to: '/register', featured: true,
+    },
+    {
+      role: 'Coordinator', icon: Users, color: 'bg-emerald-50 text-emerald-700',
+      desc: 'Full analytics, reports, and oversight',
+      count: stats ? `${stats.coordinators} coordinator${stats.coordinators === 1 ? '' : 's'}` : '',
+      to: '/login',
+    },
+  ]
 
   return (
     <div className="min-h-screen bg-white font-body">
@@ -51,10 +66,6 @@ export default function LandingPage() {
           <span className="text-xs text-gray-400 hidden sm:block">by GSSS</span>
         </div>
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-gray-500">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block" />
-            {online} online
-          </div>
           <Link to="/login" className="text-sm text-gray-600 hover:text-primary transition-colors font-medium">Sign in</Link>
           <Link to="/register" className="btn-primary text-sm px-4 py-2">Get started</Link>
         </div>
@@ -83,10 +94,10 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Stats */}
+      {/* Stats — real counts from /api/public/stats */}
       <section className="max-w-2xl mx-auto px-6 py-10">
         <div className="card p-6 grid grid-cols-3 divide-x divide-gray-100">
-          {STATS.map((s, i) => <StatCard key={s.label} {...s} delay={i * 200} />)}
+          {statCards.map(s => <StatCard key={s.label} {...s} />)}
         </div>
       </section>
 
@@ -94,24 +105,17 @@ export default function LandingPage() {
       <section className="max-w-4xl mx-auto px-6 py-8">
         <p className="text-xs text-center text-gray-400 uppercase tracking-widest mb-6">Choose your role</p>
         <div className="grid sm:grid-cols-3 gap-4">
-          {[
-            { role: 'Student', icon: GraduationCap, color: 'bg-violet-50 text-violet-600', desc: 'Request LORs, track status, download PDFs', count: '342 students', to: '/register' },
-            { role: 'Faculty', icon: FileText, color: 'bg-amber-50 text-amber-600', desc: 'Review requests and approve with one click', count: '58 faculty', to: '/register', featured: true },
-            { role: 'Coordinator', icon: Users, color: 'bg-emerald-50 text-emerald-700', desc: 'Full analytics, reports, and oversight', count: '6 coordinators', to: '/login' },
-          ].map(item => (
+          {roleCards.map(item => (
             <Link key={item.role} to={item.to}
               className={`card p-5 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 group
                 ${item.featured ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
-              {item.featured && (
-                <span className="inline-block text-[10px] bg-primary text-white px-2 py-0.5 rounded-full mb-3 font-medium">Most active</span>
-              )}
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${item.color}`}>
                 <item.icon size={18} />
               </div>
               <h3 className="font-display font-semibold text-gray-900 mb-1">{item.role}</h3>
               <p className="text-sm text-gray-500 mb-3 leading-relaxed">{item.desc}</p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">{item.count}</span>
+                <span className="text-xs text-gray-400">{item.count || '\u00A0'}</span>
                 <ArrowRight size={14} className="text-gray-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
