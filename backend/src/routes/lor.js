@@ -1,57 +1,167 @@
 const router = require('express').Router();
+const path = require('path');
 const multer = require('multer');
 const { authMiddleware, requireRole } = require('../middleware/auth');
 const emailService = require('../services/emailService');
+const { notify } = require('../services/notificationService');
+const { uploadToStorage } = require('../utils/storage');
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_EXTS = ['.pdf', '.doc', '.docx'];
+const ALLOWED_MIME = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/octet-stream',
+];
+
+const LOR_SELECT = `
+  *,
+  student:users!lor_requests_student_id_fkey(name, usn, branch, batch),
+  faculty:users!lor_requests_faculty_id_fkey(name, designation, department)
+`;
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE, files: 2 },
+});
+
+// Wrap multer so size/field errors come back as friendly JSON instead of a 500.
+function uploadFields(req, res, next) {
+  upload.fields([{ name: 'sop', maxCount: 1 }, { name: 'resume', maxCount: 1 }])(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ error: 'File too large. Maximum size is 5 MB.' });
+      }
+      return res.status(400).json({ error: 'Invalid file upload. Please check the files and try again.' });
+    }
+    return res.status(400).json({ error: err.message || 'File upload failed' });
+  });
+}
+
+function validateUploadedFile(file, label) {
+  if (!file) return null;
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!ALLOWED_EXTS.includes(ext)) {
+    return `${label} must be a PDF, DOC or DOCX file.`;
+  }
+  if (file.mimetype && !ALLOWED_MIME.includes(file.mimetype)) {
+    return `${label} must be a PDF, DOC or DOCX file.`;
+  }
+  if (file.size > MAX_FILE_SIZE) {
+    return `${label} is too large. Maximum size is 5 MB.`;
+  }
+  return null;
+}
+
+function canAccessRequest(user, lor) {
+  if (!user || !lor) return false;
+  if (user.role === 'student') return lor.student_id === user.id;
+  if (user.role === 'faculty') return lor.faculty_id === user.id;
+  if (user.role === 'coordinator' || user.role === 'admin') return true;
+  return false;
+}
 
 // Student: submit new LOR request
-router.post('/', authMiddleware, requireRole('student'), upload.fields([
-  { name: 'sop', maxCount: 1 },
-  { name: 'resume', maxCount: 1 }
-]), async (req, res) => {
+router.post('/', authMiddleware, requireRole('student'), uploadFields, async (req, res) => {
   const { faculty_id, purpose, institution_name, program_name, deadline, additional_info } = req.body;
   const sb = req.supabase;
 
   try {
-    let sop_url = null, resume_url = null;
+    const cleanFacultyId = String(faculty_id || '').trim();
+    const cleanPurpose = String(purpose || '').trim();
 
-    if (req.files?.sop) {
-      const file = req.files.sop[0];
-      const path = `sops/${req.user.id}/${Date.now()}_${file.originalname}`;
-      await sb.storage.from('nextstep-files').upload(path, file.buffer, { contentType: file.mimetype });
-      const { data } = sb.storage.from('nextstep-files').getPublicUrl(path);
-      sop_url = data.publicUrl;
+    if (!cleanFacultyId) return res.status(400).json({ error: 'Please select a faculty member.' });
+    if (!cleanPurpose) return res.status(400).json({ error: 'Purpose is required.' });
+    if (deadline && Number.isNaN(Date.parse(deadline))) {
+      return res.status(400).json({ error: 'Invalid deadline date.' });
     }
 
-    if (req.files?.resume) {
-      const file = req.files.resume[0];
-      const path = `resumes/${req.user.id}/${Date.now()}_${file.originalname}`;
-      await sb.storage.from('nextstep-files').upload(path, file.buffer, { contentType: file.mimetype });
-      const { data } = sb.storage.from('nextstep-files').getPublicUrl(path);
-      resume_url = data.publicUrl;
+    // Validate files before touching the database
+    const fileError = validateUploadedFile(req.files?.sop?.[0], 'Statement of Purpose')
+      || validateUploadedFile(req.files?.resume?.[0], 'Resume');
+    if (fileError) return res.status(400).json({ error: fileError });
+
+    // Chosen faculty must be an existing, active faculty member
+    const { data: faculty, error: facultyError } = await sb
+      .from('users')
+      .select('id, name, email, role, status')
+      .eq('id', cleanFacultyId)
+      .maybeSingle();
+
+    if (facultyError || !faculty || faculty.role !== 'faculty' || faculty.status !== 'active') {
+      return res.status(400).json({ error: 'Selected faculty member is not available. Please choose an active faculty member.' });
+    }
+
+    // Block duplicate pending requests to the same faculty
+    const { data: duplicates } = await sb
+      .from('lor_requests')
+      .select('id')
+      .eq('student_id', req.user.id)
+      .eq('faculty_id', cleanFacultyId)
+      .eq('status', 'pending')
+      .limit(1);
+
+    if (duplicates?.length) {
+      return res.status(409).json({ error: 'You already have a pending LOR request with this faculty member.' });
+    }
+
+    let sop_url = null;
+    let resume_url = null;
+
+    try {
+      if (req.files?.sop?.[0]) {
+        const file = req.files.sop[0];
+        sop_url = await uploadToStorage(sb, {
+          folder: `sops/${req.user.id}`,
+          buffer: file.buffer,
+          originalName: file.originalname,
+          contentType: file.mimetype,
+        });
+      }
+      if (req.files?.resume?.[0]) {
+        const file = req.files.resume[0];
+        resume_url = await uploadToStorage(sb, {
+          folder: `resumes/${req.user.id}`,
+          buffer: file.buffer,
+          originalName: file.originalname,
+          contentType: file.mimetype,
+        });
+      }
+    } catch (uploadErr) {
+      req.logger.error('File upload error', { err: uploadErr.message });
+      return res.status(502).json({ error: 'Could not upload your files. Please try again.' });
     }
 
     const { data: lor, error } = await sb.from('lor_requests').insert({
       student_id: req.user.id,
-      faculty_id,
-      purpose,
-      institution_name,
-      program_name,
+      faculty_id: cleanFacultyId,
+      purpose: cleanPurpose,
+      institution_name: institution_name || null,
+      program_name: program_name || null,
       deadline: deadline || null,
       additional_info: additional_info || null,
       sop_url,
       resume_url,
-      status: 'pending'
+      status: 'pending',
     }).select().single();
 
     if (error) return res.status(400).json({ error: error.message });
 
-    // Notify faculty
-    const { data: faculty } = await sb.from('users').select('email, name').eq('id', faculty_id).single();
-    const { data: student } = await sb.from('users').select('name, usn, branch').eq('id', req.user.id).single();
+    const student = { name: req.user.name, usn: req.user.usn, branch: req.user.branch };
 
-    if (faculty?.email) {
+    // In-app notification for the faculty member (never throws)
+    await notify(sb, {
+      userId: faculty.id,
+      title: 'New LOR request',
+      message: `${student.name || 'A student'}${student.usn ? ` (${student.usn})` : ''} has requested an LOR for ${lor.institution_name || lor.purpose}.`,
+      type: 'lor',
+      lorId: lor.id,
+    });
+
+    // Email notification for the faculty member
+    if (faculty.email) {
       await emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
     }
 
@@ -62,60 +172,204 @@ router.post('/', authMiddleware, requireRole('student'), upload.fields([
   }
 });
 
-// Get LOR requests (role-based)
+// Get LOR requests (role-based, paginated, searchable)
 router.get('/', authMiddleware, async (req, res) => {
   const sb = req.supabase;
-  const { status, page = 1, limit = 20 } = req.query;
-  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const { status, search } = req.query;
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
+  const offset = (page - 1) * limit;
 
   try {
     let query = sb.from('lor_requests')
-      .select(`*, student:users!lor_requests_student_id_fkey(name,email,usn,branch,batch), faculty:users!lor_requests_faculty_id_fkey(name,email,designation,department)`, { count: 'exact' })
+      .select(LOR_SELECT, { count: 'exact' })
       .order('created_at', { ascending: false })
-      .range(offset, offset + parseInt(limit) - 1);
+      .range(offset, offset + limit - 1);
 
     if (req.user.role === 'student') query = query.eq('student_id', req.user.id);
     else if (req.user.role === 'faculty') query = query.eq('faculty_id', req.user.id);
 
     if (status) query = query.eq('status', status);
 
+    // Optional search (used by the faculty requests screen). Matches text
+    // fields on the request plus the student/faculty name, USN or email.
+    const term = String(search || '').replace(/[,()"']/g, ' ').trim();
+    if (term) {
+      const like = `%${term}%`;
+      const [byName, byUsn, byEmail] = await Promise.all([
+        sb.from('users').select('id').ilike('name', like).limit(50),
+        sb.from('users').select('id').ilike('usn', like).limit(50),
+        sb.from('users').select('id').ilike('email', like).limit(50),
+      ]);
+      const userIds = [...new Set([
+        ...(byName.data || []), ...(byUsn.data || []), ...(byEmail.data || []),
+      ].map(u => u.id))];
+
+      const orParts = [
+        `purpose.ilike."${like}"`,
+        `institution_name.ilike."${like}"`,
+        `program_name.ilike."${like}"`,
+      ];
+      if (userIds.length) {
+        orParts.push(`student_id.in.(${userIds.join(',')})`, `faculty_id.in.(${userIds.join(',')})`);
+      }
+      query = query.or(orParts.join(','));
+    }
+
     const { data, error, count } = await query;
     if (error) return res.status(400).json({ error: error.message });
 
-    res.json({ requests: data, total: count, page: parseInt(page), limit: parseInt(limit) });
+    res.json({ requests: data, total: count, page, limit });
   } catch (err) {
+    req.logger.error('LOR list error', { err: err.message });
     res.status(500).json({ error: 'Failed to fetch LOR requests' });
   }
 });
 
-// Get single LOR
+// Get single LOR (students: own only, faculty: assigned only, coordinator/admin: all)
 router.get('/:id', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')
-    .select(`*, student:users!lor_requests_student_id_fkey(*), faculty:users!lor_requests_faculty_id_fkey(name,email,designation,department)`)
+    .select(LOR_SELECT)
     .eq('id', req.params.id)
     .single();
 
   if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (!canAccessRequest(req.user, data)) {
+    return res.status(403).json({ error: 'You do not have permission to view this request' });
+  }
   res.json(data);
 });
 
-// Student: update placement outcome
-router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req, res) => {
-  const { placement_status, company_name, offer_type, package_lpa, program_admitted } = req.body;
-  const { data, error } = await req.supabase.from('lor_requests')
-    .update({ placement_status, company_name, offer_type, package_lpa, program_admitted, outcome_updated_at: new Date() })
-    .eq('id', req.params.id)
-    .eq('student_id', req.user.id)
-    .select().single();
+// Student: withdraw own pending request
+router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req, res) => {
+  const sb = req.supabase;
 
-  if (error) return res.status(400).json({ error: error.message });
-  res.json({ message: 'Outcome updated', data });
+  try {
+    const { data: existing, error: fetchError } = await sb
+      .from('lor_requests')
+      .select('id, student_id, faculty_id, purpose, institution_name, status')
+      .eq('id', req.params.id)
+      .single();
+
+    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (existing.student_id !== req.user.id) {
+      return res.status(403).json({ error: 'You can only withdraw your own requests' });
+    }
+    if (existing.status !== 'pending') {
+      return res.status(400).json({ error: 'Only pending requests can be withdrawn' });
+    }
+
+    const { data: updated, error } = await sb.from('lor_requests')
+      .update({
+        status: 'withdrawn',
+        withdrawn_at: new Date().toISOString(),
+      })
+      .eq('id', req.params.id)
+      .eq('student_id', req.user.id)
+      .eq('status', 'pending')
+      .select(`
+        *,
+        student:users!lor_requests_student_id_fkey(name, usn, branch, batch),
+        faculty:users!lor_requests_faculty_id_fkey(name, email, designation, department)
+      `)
+      .single();
+
+    if (error || !updated) {
+      return res.status(409).json({ error: 'This request could not be withdrawn because it is no longer pending' });
+    }
+
+    const student = { name: req.user.name, usn: req.user.usn, branch: req.user.branch };
+
+    await notify(sb, {
+      userId: existing.faculty_id,
+      title: 'LOR request withdrawn',
+      message: `${student.name || 'A student'} withdrew their LOR request for ${updated.institution_name || updated.purpose}.`,
+      type: 'lor',
+      lorId: updated.id,
+    });
+
+    if (updated.faculty?.email) {
+      await emailService.sendLORWithdrawn(updated.faculty.email, updated.faculty.name, student, updated);
+    }
+
+    res.json({ message: 'LOR request withdrawn', lor: updated });
+  } catch (err) {
+    req.logger.error('LOR withdraw error', { err: err.message });
+    res.status(500).json({ error: 'Failed to withdraw request' });
+  }
 });
 
-// Download PDF
+// Student: update placement outcome (own, approved requests only)
+router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req, res) => {
+  const { placement_status, company_name, offer_type, package_lpa, program_admitted } = req.body || {};
+
+  const ALLOWED_OUTCOMES = ['placed', 'higher_studies', 'not_placed', 'pending'];
+  if (placement_status !== undefined && placement_status !== null && placement_status !== '' &&
+      !ALLOWED_OUTCOMES.includes(placement_status)) {
+    return res.status(400).json({ error: 'Invalid placement status' });
+  }
+
+  let packageValue = null;
+  if (package_lpa !== undefined && package_lpa !== null && package_lpa !== '') {
+    const n = Number(package_lpa);
+    if (!Number.isFinite(n) || n < 0 || n > 999.99) {
+      return res.status(400).json({ error: 'Package must be a number between 0 and 999.99 LPA' });
+    }
+    packageValue = n;
+  }
+
+  const sb = req.supabase;
+
+  try {
+    const { data: existing, error: fetchError } = await sb
+      .from('lor_requests')
+      .select('id, student_id, status')
+      .eq('id', req.params.id)
+      .single();
+
+    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (existing.student_id !== req.user.id) {
+      return res.status(403).json({ error: 'You can only update your own requests' });
+    }
+    if (existing.status !== 'approved') {
+      return res.status(400).json({ error: 'Outcome can only be updated for approved requests' });
+    }
+
+    const { data, error } = await sb.from('lor_requests')
+      .update({
+        placement_status: placement_status || null,
+        company_name: company_name || null,
+        offer_type: offer_type || null,
+        package_lpa: packageValue,
+        program_admitted: program_admitted || null,
+        outcome_updated_at: new Date().toISOString(),
+      })
+      .eq('id', req.params.id)
+      .eq('student_id', req.user.id)
+      .eq('status', 'approved')
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ message: 'Outcome updated', data });
+  } catch (err) {
+    req.logger.error('Outcome update error', { err: err.message });
+    res.status(500).json({ error: 'Failed to update outcome' });
+  }
+});
+
+// Download PDF (same access rules as viewing a single request)
 router.get('/:id/download', authMiddleware, async (req, res) => {
-  const { data } = await req.supabase.from('lor_requests').select('pdf_url, status').eq('id', req.params.id).single();
-  if (!data?.pdf_url) return res.status(404).json({ error: 'PDF not available' });
+  const { data, error } = await req.supabase.from('lor_requests')
+    .select('id, student_id, faculty_id, pdf_url, status')
+    .eq('id', req.params.id)
+    .single();
+
+  if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (!canAccessRequest(req.user, data)) {
+    return res.status(403).json({ error: 'You do not have permission to download this PDF' });
+  }
+  if (!data.pdf_url) return res.status(404).json({ error: 'PDF not available' });
   res.json({ url: data.pdf_url });
 });
 

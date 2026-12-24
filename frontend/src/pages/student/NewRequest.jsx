@@ -12,6 +12,54 @@ const NAV = [
   { to: '/student/profile',  label: 'Profile',     icon: User },
 ]
 
+const ALLOWED_EXTS = ['pdf', 'doc', 'docx']
+const MAX_FILE_SIZE = 5 * 1024 * 1024
+
+function validateFile(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase()
+  if (!ALLOWED_EXTS.includes(ext)) return 'Only PDF, DOC or DOCX files are allowed'
+  if (file.size > MAX_FILE_SIZE) return 'File is too large. Maximum size is 5 MB'
+  return null
+}
+
+// Defined at module level so its identity is stable and the file input
+// is never remounted when the parent form re-renders on keystrokes.
+function FileInput({ label, file, setFile, accept = '.pdf,.doc,.docx' }) {
+  return (
+    <div>
+      <label className="form-label">{label} <span className="text-gray-400 font-normal">(optional · PDF/DOC/DOCX · max 5 MB)</span></label>
+      {file ? (
+        <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-xl">
+          <Upload size={14} className="text-primary" />
+          <span className="text-sm text-primary flex-1 truncate">{file.name}</span>
+          <button type="button" onClick={() => setFile(null)} className="text-primary/60 hover:text-primary"><X size={14} /></button>
+        </div>
+      ) : (
+        <label className="flex items-center gap-2 p-3 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-primary/40 transition-colors group">
+          <Upload size={14} className="text-gray-400 group-hover:text-primary transition-colors" />
+          <span className="text-sm text-gray-400 group-hover:text-primary transition-colors">Click to upload {label}</span>
+          <input
+            type="file"
+            className="hidden"
+            accept={accept}
+            onChange={e => {
+              const f = e.target.files?.[0]
+              if (!f) return
+              const error = validateFile(f)
+              if (error) {
+                toast.error(error)
+                e.target.value = ''
+                return
+              }
+              setFile(f)
+            }}
+          />
+        </label>
+      )}
+    </div>
+  )
+}
+
 export default function StudentNewRequest() {
   const navigate = useNavigate()
   const [faculty, setFaculty] = useState([])
@@ -47,27 +95,6 @@ export default function StudentNewRequest() {
     } finally {
       setLoading(false)
     }
-  }
-
-  function FileInput({ label, file, setFile, accept = '.pdf,.doc,.docx' }) {
-    return (
-      <div>
-        <label className="form-label">{label} <span className="text-gray-400 font-normal">(optional)</span></label>
-        {file ? (
-          <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-xl">
-            <Upload size={14} className="text-primary" />
-            <span className="text-sm text-primary flex-1 truncate">{file.name}</span>
-            <button type="button" onClick={() => setFile(null)} className="text-primary/60 hover:text-primary"><X size={14} /></button>
-          </div>
-        ) : (
-          <label className="flex items-center gap-2 p-3 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-primary/40 transition-colors group">
-            <Upload size={14} className="text-gray-400 group-hover:text-primary transition-colors" />
-            <span className="text-sm text-gray-400 group-hover:text-primary transition-colors">Click to upload {label}</span>
-            <input type="file" className="hidden" accept={accept} onChange={e => setFile(e.target.files[0])} />
-          </label>
-        )}
-      </div>
-    )
   }
 
   return (

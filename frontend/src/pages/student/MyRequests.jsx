@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Download, Filter } from 'lucide-react'
+import {
+  LayoutDashboard, PlusCircle, List, User, Download, Filter,
+  ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
+  Clock, CheckCircle, XCircle, Ban, X,
+} from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
@@ -12,27 +16,216 @@ const NAV = [
   { to: '/student/profile',  label: 'Profile',     icon: User },
 ]
 
+const PAGE_SIZE = 10
+
 const STATUS_COLOR = {
-  pending:  'badge-pending',
-  approved: 'badge-approved',
-  rejected: 'badge-rejected',
+  pending:   'badge-pending',
+  approved:  'badge-approved',
+  rejected:  'badge-rejected',
+  withdrawn: 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600',
+}
+
+const OUTCOME_LABELS = {
+  placed: 'Placed',
+  higher_studies: 'Higher Studies',
+  not_placed: 'Not Placed',
+  pending: 'Pending',
+}
+
+function formatDate(value) {
+  if (!value) return '—'
+  return new Date(value).toLocaleDateString('en-IN')
+}
+
+function StatusTimeline({ request }) {
+  const steps = [{ label: 'Request submitted', date: request.created_at, done: true, color: 'text-emerald-600 bg-emerald-50' }]
+
+  if (request.status === 'pending') {
+    steps.push({ label: 'Awaiting faculty review', date: null, done: false, current: true, color: 'text-amber-600 bg-amber-50' })
+  } else if (request.status === 'withdrawn') {
+    steps.push({ label: 'Withdrawn by you', date: request.withdrawn_at, done: true, color: 'text-gray-500 bg-gray-100' })
+  } else if (request.status === 'rejected') {
+    steps.push({ label: 'Rejected by faculty', date: request.decision_at, done: true, color: 'text-red-600 bg-red-50' })
+  } else if (request.status === 'approved') {
+    steps.push({ label: 'Approved by faculty', date: request.decision_at || request.approved_at, done: true, color: 'text-emerald-600 bg-emerald-50' })
+    steps.push({
+      label: request.pdf_url ? 'LOR PDF generated' : 'Generating LOR PDF',
+      date: request.approved_at,
+      done: Boolean(request.pdf_url),
+      color: 'text-emerald-600 bg-emerald-50',
+    })
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {steps.map((step, idx) => (
+        <div key={idx} className="flex items-start gap-2.5">
+          <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${step.color}`}>
+            {step.done
+              ? (request.status === 'withdrawn' && idx === 1 ? <Ban size={12} /> : request.status === 'rejected' && idx === 1 ? <XCircle size={12} /> : <CheckCircle size={12} />)
+              : <Clock size={12} />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className={`text-xs font-medium ${step.done || step.current ? 'text-gray-700' : 'text-gray-400'}`}>{step.label}</p>
+            {step.date && <p className="text-[11px] text-gray-400 mt-0.5">{new Date(step.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function OutcomeModal({ request, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    placement_status: request.placement_status || 'placed',
+    company_name: request.company_name || '',
+    offer_type: request.offer_type || '',
+    package_lpa: request.package_lpa ?? '',
+    program_admitted: request.program_admitted || '',
+  })
+  const [saving, setSaving] = useState(false)
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      const { data } = await api.patch(`/lor/${request.id}/outcome`, {
+        ...form,
+        package_lpa: form.package_lpa === '' ? null : form.package_lpa,
+      })
+      toast.success('Outcome updated')
+      onSaved(data.data)
+      onClose()
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update outcome')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="card w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h3 className="font-display font-semibold text-gray-900">Update Outcome</h3>
+            <p className="text-xs text-gray-400 mt-0.5">{request.institution_name || request.purpose}</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="form-label">Placement status</label>
+            <select className="form-select" value={form.placement_status} onChange={e => set('placement_status', e.target.value)} required>
+              {Object.entries(OUTCOME_LABELS).map(([val, label]) => <option key={val} value={val}>{label}</option>)}
+            </select>
+          </div>
+
+          {form.placement_status === 'placed' && (
+            <>
+              <div>
+                <label className="form-label">Company name</label>
+                <input className="form-input" value={form.company_name} onChange={e => set('company_name', e.target.value)} placeholder="e.g. Infosys" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">Offer type</label>
+                  <input className="form-input" value={form.offer_type} onChange={e => set('offer_type', e.target.value)} placeholder="Full-time / Internship" />
+                </div>
+                <div>
+                  <label className="form-label">Package (LPA)</label>
+                  <input type="number" step="0.01" min="0" max="999.99" className="form-input" value={form.package_lpa}
+                    onChange={e => set('package_lpa', e.target.value)} placeholder="e.g. 6.5" />
+                </div>
+              </div>
+            </>
+          )}
+
+          {form.placement_status === 'higher_studies' && (
+            <div>
+              <label className="form-label">Program admitted to</label>
+              <input className="form-input" value={form.program_admitted} onChange={e => set('program_admitted', e.target.value)} placeholder="e.g. M.Tech CSE, University of Toronto" />
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={onClose} className="btn-ghost flex-1">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? 'Saving…' : 'Save Outcome'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
 }
 
 export default function StudentMyRequests() {
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [expanded, setExpanded] = useState(null)
+  const [withdrawing, setWithdrawing] = useState(null)
+  const [outcomeRequest, setOutcomeRequest] = useState(null)
 
   useEffect(() => {
-    api.get('/lor' + (filter ? `?status=${filter}` : ''))
-      .then(r => setRequests(r.data.requests || []))
-      .finally(() => setLoading(false))
-  }, [filter])
+    let cancelled = false
+    setLoading(true)
+    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
+    if (filter) params.set('status', filter)
+    api.get('/lor?' + params.toString())
+      .then(r => {
+        if (cancelled) return
+        setRequests(r.data.requests || [])
+        setTotal(r.data.total || 0)
+      })
+      .catch(err => {
+        if (!cancelled) toast.error(err.response?.data?.error || 'Failed to load requests')
+      })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [filter, page])
+
+  function changeFilter(value) {
+    setFilter(value)
+    setPage(1)
+    setExpanded(null)
+  }
 
   async function downloadPDF(req) {
     if (!req.pdf_url) return toast.error('PDF not ready yet')
     window.open(req.pdf_url, '_blank')
   }
+
+  async function withdrawRequest(req) {
+    const ok = window.confirm(
+      `Withdraw your LOR request for "${req.institution_name || req.purpose}"? This cannot be undone.`
+    )
+    if (!ok) return
+    setWithdrawing(req.id)
+    try {
+      const { data } = await api.patch(`/lor/${req.id}/withdraw`)
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, ...(data.lor || {}), status: 'withdrawn' } : r))
+      toast.success('Request withdrawn')
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to withdraw request')
+    } finally {
+      setWithdrawing(null)
+    }
+  }
+
+  function handleOutcomeSaved(updated) {
+    if (!updated?.id) return
+    setRequests(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const fromRow = total ? (page - 1) * PAGE_SIZE + 1 : 0
+  const toRow = Math.min(page * PAGE_SIZE, total)
 
   return (
     <Layout navItems={NAV} title="My Requests">
@@ -41,11 +234,17 @@ export default function StudentMyRequests() {
         {/* Filter bar */}
         <div className="flex items-center gap-2 flex-wrap">
           <Filter size={14} className="text-gray-400" />
-          {['', 'pending', 'approved', 'rejected'].map(s => (
-            <button key={s} onClick={() => setFilter(s)}
+          {[
+            { val: '', label: 'All' },
+            { val: 'pending', label: 'Pending' },
+            { val: 'approved', label: 'Approved' },
+            { val: 'rejected', label: 'Rejected' },
+            { val: 'withdrawn', label: 'Withdrawn' },
+          ].map(s => (
+            <button key={s.val} type="button" onClick={() => changeFilter(s.val)}
               className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all
-                ${filter === s ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-600 hover:border-primary/50'}`}>
-              {s === '' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
+                ${filter === s.val ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-600 hover:border-primary/50'}`}>
+              {s.label}
             </button>
           ))}
         </div>
@@ -64,33 +263,165 @@ export default function StudentMyRequests() {
           </div>
         ) : (
           <div className="space-y-3">
-            {requests.map(req => (
-              <div key={req.id} className="card p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={STATUS_COLOR[req.status]}>{req.status}</span>
-                      <span className="text-xs text-gray-400">{new Date(req.created_at).toLocaleDateString('en-IN')}</span>
+            {requests.map(req => {
+              const isOpen = expanded === req.id
+              return (
+                <div key={req.id} className="card p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setExpanded(isOpen ? null : req.id)}>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className={STATUS_COLOR[req.status] || STATUS_COLOR.withdrawn}>{req.status}</span>
+                        <span className="text-xs text-gray-400">{formatDate(req.created_at)}</span>
+                      </div>
+                      <p className="font-medium text-gray-900 text-sm truncate">{req.institution_name || req.purpose}</p>
+                      {req.program_name && <p className="text-xs text-gray-500 mt-0.5">{req.program_name}</p>}
+                      {req.faculty && <p className="text-xs text-gray-400 mt-1">Faculty: {req.faculty.name}</p>}
+                      {req.faculty_remarks && (
+                        <p className="text-xs text-gray-500 mt-1.5 bg-gray-50 rounded-lg px-2.5 py-1.5 italic">"{req.faculty_remarks}"</p>
+                      )}
                     </div>
-                    <p className="font-medium text-gray-900 text-sm truncate">{req.institution_name || req.purpose}</p>
-                    {req.program_name && <p className="text-xs text-gray-500 mt-0.5">{req.program_name}</p>}
-                    {req.faculty && <p className="text-xs text-gray-400 mt-1">Faculty: {req.faculty.name}</p>}
-                    {req.faculty_remarks && (
-                      <p className="text-xs text-gray-500 mt-1.5 bg-gray-50 rounded-lg px-2.5 py-1.5 italic">"{req.faculty_remarks}"</p>
-                    )}
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {req.status === 'approved' && req.pdf_url && (
+                        <button type="button" onClick={() => downloadPDF(req)}
+                          className="flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl hover:bg-emerald-100 transition-colors font-medium">
+                          <Download size={13} /> PDF
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setExpanded(isOpen ? null : req.id)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-50">
+                        {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      </button>
+                    </div>
                   </div>
-                  {req.status === 'approved' && req.pdf_url && (
-                    <button onClick={() => downloadPDF(req)}
-                      className="shrink-0 flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl hover:bg-emerald-100 transition-colors font-medium">
-                      <Download size={13} /> PDF
-                    </button>
+
+                  {/* Actions */}
+                  {(req.status === 'pending' || req.status === 'approved') && (
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {req.status === 'pending' && (
+                        <button type="button" onClick={() => withdrawRequest(req)} disabled={withdrawing === req.id}
+                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors">
+                          <Ban size={13} /> {withdrawing === req.id ? 'Withdrawing…' : 'Withdraw request'}
+                        </button>
+                      )}
+                      {req.status === 'approved' && (
+                        <button type="button" onClick={() => setOutcomeRequest(req)}
+                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
+                          <CheckCircle size={13} /> {req.placement_status ? 'Update outcome' : 'Update outcome'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Request detail with timeline */}
+                  {isOpen && (
+                    <div className="border-t border-gray-50 mt-3 pt-3 space-y-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                        {[
+                          { label: 'Purpose', value: req.purpose },
+                          { label: 'Institution', value: req.institution_name || '—' },
+                          { label: 'Program', value: req.program_name || '—' },
+                          { label: 'Deadline', value: req.deadline ? formatDate(req.deadline) : '—' },
+                          { label: 'Faculty', value: req.faculty?.name || '—' },
+                          { label: 'Submitted', value: formatDate(req.created_at) },
+                        ].map(f => (
+                          <div key={f.label} className="bg-gray-50 rounded-xl px-3 py-2">
+                            <p className="text-[10px] uppercase tracking-wide text-gray-400">{f.label}</p>
+                            <p className="text-xs font-medium text-gray-800 mt-0.5 break-words">{f.value}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {req.additional_info && (
+                        <div className="bg-gray-50 rounded-xl px-3 py-2">
+                          <p className="text-[10px] uppercase tracking-wide text-gray-400 mb-1">Additional information</p>
+                          <p className="text-xs text-gray-600 whitespace-pre-wrap">{req.additional_info}</p>
+                        </div>
+                      )}
+
+                      {req.placement_status && (
+                        <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl px-3 py-2">
+                          <p className="text-[10px] uppercase tracking-wide text-emerald-600 mb-1">Outcome</p>
+                          <p className="text-xs text-gray-700">
+                            {OUTCOME_LABELS[req.placement_status] || req.placement_status}
+                            {req.company_name ? ` · ${req.company_name}` : ''}
+                            {req.package_lpa ? ` · ${req.package_lpa} LPA` : ''}
+                            {req.program_admitted ? ` · ${req.program_admitted}` : ''}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs font-medium text-gray-700 mb-2">Status timeline</p>
+                          <StatusTimeline request={req} />
+                        </div>
+                        <div className="space-y-2">
+                          <p className="text-xs font-medium text-gray-700">Files</p>
+                          <div className="flex flex-wrap gap-2">
+                            {req.sop_url && (
+                              <a href={req.sop_url} target="_blank" rel="noreferrer"
+                                className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-lg">
+                                <ExternalLink size={11} /> SOP
+                              </a>
+                            )}
+                            {req.resume_url && (
+                              <a href={req.resume_url} target="_blank" rel="noreferrer"
+                                className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-lg">
+                                <ExternalLink size={11} /> Resume
+                              </a>
+                            )}
+                            {req.pdf_url && (
+                              <a href={req.pdf_url} target="_blank" rel="noreferrer"
+                                className="text-xs flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg">
+                                <ExternalLink size={11} /> LOR PDF
+                              </a>
+                            )}
+                            {!req.sop_url && !req.resume_url && !req.pdf_url && (
+                              <p className="text-xs text-gray-400">No files attached yet</p>
+                            )}
+                          </div>
+                          {req.status === 'pending' && (
+                            <p className="text-xs text-gray-400 mt-2">
+                              Your faculty member has been notified. You can withdraw this request while it is still pending.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && total > 0 && (
+          <div className="flex items-center justify-between text-sm">
+            <p className="text-xs text-gray-400">Showing {fromRow}–{toRow} of {total}</p>
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
+                className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                <ChevronLeft size={15} />
+              </button>
+              <span className="text-xs text-gray-500 px-2">Page {page} of {totalPages}</span>
+              <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}
+                className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </div>
         )}
       </div>
+
+      {outcomeRequest && (
+        <OutcomeModal
+          request={outcomeRequest}
+          onClose={() => setOutcomeRequest(null)}
+          onSaved={handleOutcomeSaved}
+        />
+      )}
     </Layout>
   )
 }
