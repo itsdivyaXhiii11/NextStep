@@ -81,7 +81,7 @@ router.patch('/users/:id/status', authMiddleware, requireRole('admin'), async (r
       });
 
       if (target.status === 'pending' && status === 'active') {
-        await emailService.sendAccountApproved(target.email, target.name);
+        emailService.sendAccountApproved(target.email, target.name);
       }
     }
 
@@ -121,7 +121,7 @@ router.patch('/users/:id/approve', authMiddleware, requireRole('admin'), async (
       message: 'Your account has been approved. You can now sign in and use NextStep.',
       type: 'account',
     });
-    await emailService.sendAccountApproved(target.email, target.name);
+    emailService.sendAccountApproved(target.email, target.name);
 
     res.json({ message: 'Account approved', user: data });
   } catch (err) {
@@ -163,7 +163,7 @@ router.patch('/users/:id/reject', authMiddleware, requireRole('admin'), async (r
         : 'Your account request was not approved. Please contact the placement department.',
       type: 'account',
     });
-    await emailService.sendAccountRejected(target.email, target.name, reason);
+    emailService.sendAccountRejected(target.email, target.name, reason);
 
     res.json({ message: 'Account rejected', user: data });
   } catch (err) {

@@ -189,7 +189,7 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
 
       // Email notification for each faculty member
       if (faculty.email) {
-        await emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
+        emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
       }
     }
 
@@ -321,7 +321,7 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
     });
 
     if (updated.faculty?.email) {
-      await emailService.sendLORWithdrawn(updated.faculty.email, updated.faculty.name, student, updated);
+      emailService.sendLORWithdrawn(updated.faculty.email, updated.faculty.name, student, updated);
     }
 
     res.json({ message: 'LOR request withdrawn', lor: updated });
@@ -393,7 +393,7 @@ router.patch('/:id/request-changes', authMiddleware, requireRole('student'), asy
     });
 
     if (updated.faculty?.email) {
-      await emailService.sendLORChangeRequest(updated.faculty.email, updated.faculty.name, student, updated, note);
+      emailService.sendLORChangeRequest(updated.faculty.email, updated.faculty.name, student, updated, note);
     }
 
     res.json({ message: 'Change request sent to faculty', lor: updated });

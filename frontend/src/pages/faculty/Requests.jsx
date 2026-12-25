@@ -62,12 +62,23 @@ export default function FacultyRequests() {
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState(null)
   const [editingId, setEditingId] = useState(null)
+  const linkedId = searchParams.get('id') // set by notification and email links
 
   useEffect(() => {
     let cancelled = false
     const timer = setTimeout(async () => {
       setLoading(true)
       try {
+        if (linkedId) {
+          const { data } = await api.get(`/lor/${linkedId}`)
+          if (cancelled) return
+          const lor = data.lor || data
+          setRequests([lor])
+          setTotal(1)
+          setFilter(lor.status)
+          setExpanded(lor.id)
+          return
+        }
         const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
         if (filter) params.set('status', filter)
         if (search.trim()) params.set('search', search.trim())
@@ -82,7 +93,7 @@ export default function FacultyRequests() {
       }
     }, 250)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [filter, page, search])
+  }, [filter, page, search, linkedId])
 
   function changeFilter(val) {
     setFilter(val)
@@ -124,7 +135,7 @@ export default function FacultyRequests() {
               className="form-input pl-8 text-sm py-2"
               placeholder="Search student, USN, institution…"
               value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }}
+              onChange={e => { setSearch(e.target.value); setPage(1); if (linkedId) setSearchParams({}, { replace: true }) }}
             />
           </div>
         </div>

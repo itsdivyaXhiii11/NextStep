@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard, PlusCircle, List, User, Download, Filter,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
@@ -247,15 +247,21 @@ export default function StudentMyRequests() {
   const [downloadingId, setDownloadingId] = useState(null)
   const [outcomeRequest, setOutcomeRequest] = useState(null)
   const [changeRequest, setChangeRequest] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get('id') // set by notification and email links
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
     if (filter) params.set('status', filter)
-    api.get('/lor?' + params.toString())
+    const load = linkedId
+      ? api.get(`/lor/${linkedId}`).then(r => ({ data: { requests: [r.data.lor || r.data], total: 1 } }))
+      : api.get('/lor?' + params.toString())
+    load
       .then(r => {
         if (cancelled) return
+        if (linkedId) setExpanded(linkedId)
         setRequests(r.data.requests || [])
         setTotal(r.data.total || 0)
       })
@@ -264,9 +270,10 @@ export default function StudentMyRequests() {
       })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [filter, page])
+  }, [filter, page, linkedId])
 
   function changeFilter(value) {
+    if (linkedId) setSearchParams({}, { replace: true })
     setFilter(value)
     setPage(1)
     setExpanded(null)
@@ -320,6 +327,7 @@ export default function StudentMyRequests() {
   function handleChangeSaved(updated) {
     if (!updated?.id) return
     setRequests(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
+    if (linkedId) setSearchParams({}, { replace: true })
     setFilter('pending')
     setPage(1)
   }

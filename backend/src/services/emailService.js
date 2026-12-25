@@ -42,17 +42,45 @@ function layout(title, bodyHtml) {
 </html>`;
 }
 
-async function send(to, subject, html) {
+// Emails go out one at a time, spaced out to stay under Resend's rate limit.
+let queue = Promise.resolve();
+
+async function deliver(to, subject, html) {
   const r = getResend();
   if (!r) {
     console.log(`[EMAIL SKIPPED] To: ${to} | Subject: ${subject}`);
-    return;
+    return true;
   }
   try {
-    await r.emails.send({ from: FROM, to, subject, html });
+    // Resend reports most failures in `error` instead of throwing
+    const { error } = await r.emails.send({ from: FROM, to, subject, html });
+    if (error) {
+      console.error(`[EMAIL FAILED] To: ${to} | Subject: ${subject} | ${error.message}`);
+      return false;
+    }
+    return true;
   } catch (err) {
-    console.error('Email send error:', err.message);
+    console.error(`[EMAIL FAILED] To: ${to} | Subject: ${subject} | ${err.message}`);
+    return false;
+  } finally {
+    if (r) await new Promise(done => setTimeout(done, 600));
   }
+}
+
+function send(to, subject, html) {
+  const result = queue.then(() => deliver(to, subject, html));
+  queue = result.catch(() => false);
+  return result;
+}
+
+const APP_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+
+function button(path, label) {
+  return `<p style="margin:18px 0;"><a href="${escapeHtml(APP_URL + path)}" style="background:#2563EB;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:6px;display:inline-block;">${escapeHtml(label)}</a></p>`;
+}
+
+function requestPath(role, lor) {
+  return lor?.id ? `/${role}/requests?id=${encodeURIComponent(lor.id)}` : `/${role}/requests`;
 }
 
 async function sendLORRequest(facultyEmail, facultyName, student, lor) {
@@ -66,7 +94,7 @@ async function sendLORRequest(facultyEmail, facultyName, student, lor) {
       <tr><td style="padding:6px 0;color:#6b7280;">Program</td><td style="padding:6px 0;">${escapeHtml(lor?.program_name || 'Not specified')}</td></tr>
       <tr><td style="padding:6px 0;color:#6b7280;">Deadline</td><td style="padding:6px 0;">${lor?.deadline ? escapeHtml(new Date(lor.deadline).toLocaleDateString('en-IN')) : 'Not specified'}</td></tr>
     </table>
-    <p>Please log in to GSSS NextStep to review and respond.</p>`;
+    ${button(requestPath('faculty', lor), 'Review request')}`;
   await send(facultyEmail, `New LOR Request from ${student?.name || 'a student'}`, layout('New LOR Request', body));
 }
 
@@ -88,8 +116,9 @@ async function sendLORRejected(studentEmail, studentName, lor, remarks) {
   const body = `
     <p>Dear ${escapeHtml(studentName)},</p>
     <p>Your LOR request for <b>${escapeHtml(target)}</b> could not be approved at this time.</p>
-    ${remarks ? `<div style="background:#fef2f2;border-left:3px solid #ef4444;padding:10px 14px;margin:14px 0;"><b>Remarks:</b> ${escapeHtml(remarks)}</div>` : ''}
+    ${remarks ? `<div style="background:#fef2f2;border-left:3px solid #ef4444;padding:10px 14px;margin:14px 0;"><b>Remarks:</b> ${escapeHtml(remarks).replace(/\r?\n/g, '<br>')}</div>` : ''}
     <p>Please contact your faculty for further guidance.</p>
+    ${button(requestPath('student', lor), 'View request')}
     <p>— GSSS NextStep</p>`;
   await send(studentEmail, 'Update on Your LOR Request', layout('LOR Request Update', body));
 }
@@ -116,7 +145,7 @@ async function sendLORReminder(facultyEmail, facultyName, lor, student) {
       <tr><td style="padding:6px 0;color:#6b7280;">Institution</td><td style="padding:6px 0;">${escapeHtml(lor?.institution_name || 'Not specified')}</td></tr>
       <tr><td style="padding:6px 0;color:#6b7280;">Deadline</td><td style="padding:6px 0;">${lor?.deadline ? escapeHtml(new Date(lor.deadline).toLocaleDateString('en-IN')) : 'Not specified'}</td></tr>
     </table>
-    <p>Please log in to GSSS NextStep to review and respond at the earliest.</p>
+    ${button(requestPath('faculty', lor), 'Review request')}
     <p>— GSSS NextStep</p>`;
   await send(facultyEmail, `Reminder: pending LOR request from ${student?.name || 'a student'}`, layout('Reminder: Pending LOR Request', body));
 }
@@ -130,6 +159,7 @@ async function sendLORChangeRequest(facultyEmail, facultyName, student, lor, not
     <p><b>${escapeHtml(student?.name || 'A student')}</b>${student?.usn ? ` (USN: ${escapeHtml(student.usn)})` : ''} has requested a change to their approved LOR for <b>${escapeHtml(target)}</b>.</p>
     <div style="background:#eff6ff;border-left:3px solid #2563EB;padding:10px 14px;margin:14px 0;"><b>Requested change:</b> ${escapeHtml(note)}</div>
     <p>The request is back in your pending queue. Please edit the letter text and approve it again to generate the updated PDF.</p>
+    ${button(requestPath('faculty', lor), 'Edit letter')}
     <p>— GSSS NextStep</p>`;
   await send(facultyEmail, `Change requested for ${student?.name || 'a student'}'s LOR`, layout('LOR Change Requested', body));
 }
@@ -140,6 +170,7 @@ async function sendAccountApproved(email, name) {
   const body = `
     <p>Dear ${escapeHtml(name)},</p>
     <p>Your GSSS NextStep account has been <b>approved</b>. You can now sign in and start using the portal.</p>
+    ${button('/login', 'Sign in')}
     <p>— GSSS NextStep</p>`;
   await send(email, 'Your GSSS NextStep account has been approved', layout('Account Approved', body));
 }
@@ -161,15 +192,20 @@ async function sendAccountDecision(email, name, decision, remarks) {
   return sendAccountRejected(email, name, remarks);
 }
 
+const safe = fn => (...args) => fn(...args).catch(err => {
+  console.error('[EMAIL FAILED]', err.message);
+  return false;
+});
+
 module.exports = {
   escapeHtml,
-  sendLORRequest,
-  sendLORApproved,
-  sendLORRejected,
-  sendLORWithdrawn,
-  sendLORReminder,
-  sendLORChangeRequest,
-  sendAccountApproved,
-  sendAccountRejected,
-  sendAccountDecision,
+  sendLORRequest: safe(sendLORRequest),
+  sendLORApproved: safe(sendLORApproved),
+  sendLORRejected: safe(sendLORRejected),
+  sendLORWithdrawn: safe(sendLORWithdrawn),
+  sendLORReminder: safe(sendLORReminder),
+  sendLORChangeRequest: safe(sendLORChangeRequest),
+  sendAccountApproved: safe(sendAccountApproved),
+  sendAccountRejected: safe(sendAccountRejected),
+  sendAccountDecision: safe(sendAccountDecision),
 };
