@@ -57,15 +57,13 @@ function renderTemplate(templateId, { student, faculty, lor }) {
   const institution = safe(lor?.institution_name);
   const program = safe(lor?.program_name);
   const purpose = safe(lor?.purpose, 'the opportunity');
-  const additional = safe(lor?.additional_info);
+  const additional = safe(String(lor?.additional_info || '').replace(/\n\n\[Change requested\][\s\S]*$/i, ''));
   const studentDetails = `${sName}${usn ? ` (USN: ${usn})` : ''}${branch ? `, ${branch} department` : ''}${batch ? `, ${batch} batch` : ''}`;
 
   const extraParagraph = additional ? `\n\nAdditional context shared by the student: ${additional}` : '';
 
   if (id === 'job_internship') {
-    return `Dear Sir/Madam,
-
-I am pleased to recommend ${studentDetails} for ${purpose}${institution ? ` at ${institution}` : ''}${program ? ` for the role of ${program}` : ''}.
+    return `I am pleased to recommend ${studentDetails} for ${purpose}${institution ? ` at ${institution}` : ''}${program ? ` for the role of ${program}` : ''}.
 
 I have had the opportunity to interact closely with ${sFirst} in the classroom and during academic activities. ${sFirst} has consistently displayed a strong technical foundation, a willingness to learn, and the discipline required to see projects through from concept to completion. Their problem-solving approach and ability to work effectively in a team make them well prepared for a professional environment.
 
@@ -75,9 +73,7 @@ I recommend ${sFirst} for ${purpose} without reservation. Please feel free to co
   }
 
   if (id === 'higher_studies') {
-    return `Dear Sir/Madam,
-
-I am pleased to write this letter of recommendation for ${studentDetails} in support of their application${institution ? ` to ${institution}` : ''}${program ? ` for the ${program} programme` : ''}.
+    return `I am pleased to write this letter of recommendation for ${studentDetails} in support of their application${institution ? ` to ${institution}` : ''}${program ? ` for the ${program} programme` : ''}.
 
 I have known ${sFirst} through my courses and academic interactions at GSSS Institute of Engineering & Technology for Women. They have consistently demonstrated sincere dedication to their studies, a strong grasp of core concepts, and a genuine curiosity for learning beyond the syllabus. Their academic performance, attentiveness, and ability to think analytically have been evident throughout our interactions.
 
@@ -87,9 +83,7 @@ I believe ${sFirst} has the intellectual ability, work ethic, and personal quali
   }
 
   // general
-  return `Dear Sir/Madam,
-
-I am pleased to recommend ${studentDetails} for ${purpose}${institution ? ` at ${institution}` : ''}${program ? ` (${program})` : ''}.
+  return `I am pleased to recommend ${studentDetails} for ${purpose}${institution ? ` at ${institution}` : ''}${program ? ` (${program})` : ''}.
 
 During the time I have known ${sFirst} at GSSS Institute of Engineering & Technology for Women, I have observed their dedication, discipline, and consistent eagerness to learn. ${sFirst} interacts thoughtfully with peers and faculty, takes responsibility for their work, and demonstrates the maturity required to succeed in new challenges.${extraParagraph}
 

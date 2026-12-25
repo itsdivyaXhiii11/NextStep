@@ -12,7 +12,7 @@ const { uploadToStorage } = require('../utils/storage');
 const LOR_SELECT = `
   *,
   student:users!lor_requests_student_id_fkey(name, email, usn, branch, batch),
-  faculty:users!lor_requests_faculty_id_fkey(name, email, designation, department)
+  faculty:users!lor_requests_faculty_id_fkey(name, email, designation, department, phone)
 `;
 
 // Faculty: load the editable letter draft for an assigned request.

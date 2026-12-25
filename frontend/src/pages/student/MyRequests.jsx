@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   LayoutDashboard, PlusCircle, List, User, Download, Filter,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
-  Clock, CheckCircle, XCircle, Ban, X,
+  Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
@@ -35,6 +35,17 @@ const OUTCOME_LABELS = {
 function formatDate(value) {
   if (!value) return '—'
   return new Date(value).toLocaleDateString('en-IN')
+}
+
+function splitAdditionalInfo(value) {
+  const raw = String(value || '')
+  const marker = '\n\n[Change requested] '
+  const idx = raw.lastIndexOf(marker)
+  if (idx === -1) return { original: raw, changeNote: '' }
+  return {
+    original: raw.slice(0, idx).trim(),
+    changeNote: raw.slice(idx + marker.length).trim(),
+  }
 }
 
 function StatusTimeline({ request }) {
@@ -162,6 +173,69 @@ function OutcomeModal({ request, onClose, onSaved }) {
   )
 }
 
+function ChangeRequestModal({ request, onClose, onSaved }) {
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    if (!note.trim()) return
+    setSaving(true)
+    try {
+      const { data } = await api.patch(`/lor/${request.id}/request-changes`, { note })
+      toast.success('Change request sent to faculty')
+      onSaved(data.lor)
+      onClose()
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send change request')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="card w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h3 className="font-display font-semibold text-gray-900">Request changes</h3>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {request.faculty?.name || 'Your faculty'} will be notified to edit the letter and approve it again.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="form-label">What should be changed?</label>
+            <textarea
+              className="form-input text-sm resize-none"
+              rows={4}
+              required
+              maxLength={1000}
+              placeholder="Describe the edits you would like in the recommendation letter…"
+              value={note}
+              onChange={e => setNote(e.target.value)}
+            />
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Your request will move back to pending, and the updated PDF will be available once faculty approve it again.
+          </p>
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={onClose} className="btn-ghost flex-1">Cancel</button>
+            <button type="submit" disabled={saving || !note.trim()} className="btn-primary flex-1">
+              {saving ? 'Sending…' : 'Send request'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 export default function StudentMyRequests() {
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
@@ -170,7 +244,9 @@ export default function StudentMyRequests() {
   const [total, setTotal] = useState(0)
   const [expanded, setExpanded] = useState(null)
   const [withdrawing, setWithdrawing] = useState(null)
+  const [downloadingId, setDownloadingId] = useState(null)
   const [outcomeRequest, setOutcomeRequest] = useState(null)
+  const [changeRequest, setChangeRequest] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -198,7 +274,25 @@ export default function StudentMyRequests() {
 
   async function downloadPDF(req) {
     if (!req.pdf_url) return toast.error('PDF not ready yet')
-    window.open(req.pdf_url, '_blank')
+    setDownloadingId(req.id)
+    try {
+      const res = await api.get(`/lor/${req.id}/pdf`, { responseType: 'blob' })
+      const blob = new Blob([res.data], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const disposition = res.headers?.['content-disposition'] || ''
+      const match = /filename="([^"]+)"/i.exec(disposition)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = match?.[1] || `LOR-${String(req.id).slice(0, 8)}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not download PDF')
+    } finally {
+      setDownloadingId(null)
+    }
   }
 
   async function withdrawRequest(req) {
@@ -221,6 +315,13 @@ export default function StudentMyRequests() {
   function handleOutcomeSaved(updated) {
     if (!updated?.id) return
     setRequests(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
+  }
+
+  function handleChangeSaved(updated) {
+    if (!updated?.id) return
+    setRequests(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
+    setFilter('pending')
+    setPage(1)
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -265,6 +366,7 @@ export default function StudentMyRequests() {
           <div className="space-y-3">
             {requests.map(req => {
               const isOpen = expanded === req.id
+              const info = splitAdditionalInfo(req.additional_info)
               return (
                 <div key={req.id} className="card p-4">
                   <div className="flex items-start justify-between gap-4">
@@ -283,9 +385,12 @@ export default function StudentMyRequests() {
 
                     <div className="flex items-center gap-2 shrink-0">
                       {req.status === 'approved' && req.pdf_url && (
-                        <button type="button" onClick={() => downloadPDF(req)}
-                          className="flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl hover:bg-emerald-100 transition-colors font-medium">
-                          <Download size={13} /> PDF
+                        <button type="button" onClick={() => downloadPDF(req)} disabled={downloadingId === req.id}
+                          className="flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl hover:bg-emerald-100 transition-colors font-semibold disabled:opacity-60">
+                          {downloadingId === req.id
+                            ? <Loader2 size={13} className="animate-spin" />
+                            : <Download size={13} />}
+                          {downloadingId === req.id ? 'Downloading…' : 'Download PDF'}
                         </button>
                       )}
                       <button type="button" onClick={() => setExpanded(isOpen ? null : req.id)}
@@ -305,10 +410,16 @@ export default function StudentMyRequests() {
                         </button>
                       )}
                       {req.status === 'approved' && (
-                        <button type="button" onClick={() => setOutcomeRequest(req)}
-                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
-                          <CheckCircle size={13} /> {req.placement_status ? 'Update outcome' : 'Update outcome'}
-                        </button>
+                        <>
+                          <button type="button" onClick={() => setChangeRequest(req)}
+                            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors">
+                            <PenLine size={13} /> Request changes
+                          </button>
+                          <button type="button" onClick={() => setOutcomeRequest(req)}
+                            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
+                            <CheckCircle size={13} /> Update outcome
+                          </button>
+                        </>
                       )}
                     </div>
                   )}
@@ -332,10 +443,32 @@ export default function StudentMyRequests() {
                         ))}
                       </div>
 
-                      {req.additional_info && (
+                      {info.original && (
                         <div className="bg-gray-50 rounded-xl px-3 py-2">
                           <p className="text-[10px] uppercase tracking-wide text-gray-400 mb-1">Additional information</p>
-                          <p className="text-xs text-gray-600 whitespace-pre-wrap">{req.additional_info}</p>
+                          <p className="text-xs text-gray-600 whitespace-pre-wrap">{info.original}</p>
+                        </div>
+                      )}
+
+                      {info.changeNote && (
+                        <div className="bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2">
+                          <p className="text-[10px] uppercase tracking-wide text-amber-700 mb-1">Requested change</p>
+                          <p className="text-xs text-amber-900 whitespace-pre-wrap">{info.changeNote}</p>
+                        </div>
+                      )}
+
+                      {(req.status === 'approved' || req.status === 'rejected') && req.letter_body && (
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <p className="text-[10px] uppercase tracking-wide text-gray-400">Letter text</p>
+                            {req.status === 'approved' && (
+                              <button type="button" onClick={() => setChangeRequest(req)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:underline">
+                                <PenLine size={11} /> Request edit
+                              </button>
+                            )}
+                          </div>
+                          <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-slate-50 border border-slate-200/70 p-3 font-serif text-xs text-slate-700 leading-relaxed">{req.letter_body}</pre>
                         </div>
                       )}
 
@@ -420,6 +553,14 @@ export default function StudentMyRequests() {
           request={outcomeRequest}
           onClose={() => setOutcomeRequest(null)}
           onSaved={handleOutcomeSaved}
+        />
+      )}
+
+      {changeRequest && (
+        <ChangeRequestModal
+          request={changeRequest}
+          onClose={() => setChangeRequest(null)}
+          onSaved={handleChangeSaved}
         />
       )}
     </Layout>

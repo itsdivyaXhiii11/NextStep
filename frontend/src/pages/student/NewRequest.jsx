@@ -64,14 +64,21 @@ export default function StudentNewRequest() {
   const navigate = useNavigate()
   const [faculty, setFaculty] = useState([])
   const [form, setForm] = useState({
-    faculty_id: '', purpose: '', institution_name: '',
+    faculty_id: '', faculty_id_2: '', purpose: '', institution_name: '',
     program_name: '', deadline: '', additional_info: '',
   })
   const [sop, setSop] = useState(null)
   const [resume, setResume] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k, v) => setForm(f => {
+    const next = { ...f, [k]: v }
+    // Keep the two faculty selections distinct.
+    if (k === 'faculty_id' && v === f.faculty_id_2) next.faculty_id_2 = ''
+    return next
+  })
+
+  const selectedCount = [form.faculty_id, form.faculty_id_2].filter(Boolean).length
 
   useEffect(() => {
     api.get('/profile/faculty').then(r => setFaculty(r.data))
@@ -79,7 +86,10 @@ export default function StudentNewRequest() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!form.faculty_id) return toast.error('Please select a faculty member')
+    if (!form.faculty_id) return toast.error('Please select at least one faculty member')
+    if (form.faculty_id_2 && form.faculty_id_2 === form.faculty_id) {
+      return toast.error('Please choose two different faculty members')
+    }
     setLoading(true)
     try {
       const fd = new FormData()
@@ -87,8 +97,8 @@ export default function StudentNewRequest() {
       if (sop) fd.append('sop', sop)
       if (resume) fd.append('resume', resume)
 
-      await api.post('/lor', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-      toast.success('LOR request submitted successfully!')
+      const { data } = await api.post('/lor', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      toast.success(data.message || 'LOR request submitted successfully')
       navigate('/student/requests')
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to submit request')
@@ -100,17 +110,44 @@ export default function StudentNewRequest() {
   return (
     <Layout navItems={NAV} title="New LOR Request">
       <div className="max-w-xl">
-        <p className="text-sm text-gray-500 mb-6">Fill in the details below. Your faculty will be notified immediately.</p>
+        <p className="text-sm text-gray-500 mb-6">Fill in the details below. Your selected faculty members will be notified immediately.</p>
 
         <form onSubmit={handleSubmit} className="card p-6 space-y-4">
-          <div>
-            <label className="form-label">Select Faculty <span className="text-red-400">*</span></label>
-            <select className="form-select" value={form.faculty_id} onChange={e => set('faculty_id', e.target.value)} required>
-              <option value="">Choose a faculty member…</option>
-              {faculty.map(f => (
-                <option key={f.id} value={f.id}>{f.name} — {f.designation}, {f.department}</option>
-              ))}
-            </select>
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="form-label mb-0">Choose faculty members <span className="text-rose-400">*</span></p>
+                <p className="text-xs text-slate-500 mt-1">Select at least one faculty member. You can add a second faculty member to the same request.</p>
+              </div>
+              <span className="text-[11px] font-semibold text-primary bg-primary-soft px-2.5 py-1 rounded-full shrink-0">
+                {selectedCount} / 2 selected
+              </span>
+            </div>
+
+            <div>
+              <label className="form-label">Faculty 1 <span className="text-rose-400">*</span></label>
+              <select className="form-select" value={form.faculty_id} onChange={e => set('faculty_id', e.target.value)} required>
+                <option value="">Choose first faculty member…</option>
+                {faculty.map(f => (
+                  <option key={f.id} value={f.id}>{f.name} — {f.designation}, {f.department}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Faculty 2 <span className="font-normal text-slate-400">(optional)</span></label>
+              <select
+                className="form-select"
+                value={form.faculty_id_2}
+                onChange={e => set('faculty_id_2', e.target.value)}
+                disabled={!form.faculty_id}>
+                <option value="">{form.faculty_id ? 'No second faculty member' : 'Select faculty 1 first'}</option>
+                {faculty.filter(f => f.id !== form.faculty_id).map(f => (
+                  <option key={f.id} value={f.id}>{f.name} — {f.designation}, {f.department}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-400 mt-1.5">Leave this blank if you only need one recommendation letter.</p>
+            </div>
           </div>
 
           <div>

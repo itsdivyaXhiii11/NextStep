@@ -121,6 +121,19 @@ async function sendLORReminder(facultyEmail, facultyName, lor, student) {
   await send(facultyEmail, `Reminder: pending LOR request from ${student?.name || 'a student'}`, layout('Reminder: Pending LOR Request', body));
 }
 
+// Sent when a student asks for edits to an already-approved letter.
+async function sendLORChangeRequest(facultyEmail, facultyName, student, lor, note) {
+  if (!facultyEmail) return;
+  const target = lor?.institution_name || lor?.purpose || 'their application';
+  const body = `
+    <p>Dear ${escapeHtml(facultyName)},</p>
+    <p><b>${escapeHtml(student?.name || 'A student')}</b>${student?.usn ? ` (USN: ${escapeHtml(student.usn)})` : ''} has requested a change to their approved LOR for <b>${escapeHtml(target)}</b>.</p>
+    <div style="background:#eff6ff;border-left:3px solid #2563EB;padding:10px 14px;margin:14px 0;"><b>Requested change:</b> ${escapeHtml(note)}</div>
+    <p>The request is back in your pending queue. Please edit the letter text and approve it again to generate the updated PDF.</p>
+    <p>— GSSS NextStep</p>`;
+  await send(facultyEmail, `Change requested for ${student?.name || 'a student'}'s LOR`, layout('LOR Change Requested', body));
+}
+
 // Account approval / rejection (used by Member 1's admin approval endpoints).
 async function sendAccountApproved(email, name) {
   if (!email) return;
@@ -155,6 +168,7 @@ module.exports = {
   sendLORRejected,
   sendLORWithdrawn,
   sendLORReminder,
+  sendLORChangeRequest,
   sendAccountApproved,
   sendAccountRejected,
   sendAccountDecision,

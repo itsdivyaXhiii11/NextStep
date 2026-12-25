@@ -2,7 +2,7 @@
 
 Letter of Recommendation (LOR) management portal for GSSS Institute of Engineering & Technology for Women, Mysuru.
 
-NextStep digitizes the LOR workflow end to end: students submit requests with supporting documents, faculty review requests and generate signed letters as PDFs, coordinators monitor department-wide progress and export reports, and administrators manage accounts and system health.
+NextStep digitizes the LOR workflow end to end: students choose one or two faculty members and submit requests with supporting documents, faculty review and edit letters before approving them, approved letters download in one click as PDFs in the official GSSS college template, students can request edits after approval, coordinators monitor department-wide progress and export reports, and administrators manage accounts and system health.
 
 ## Live Deployment
 
@@ -16,16 +16,19 @@ NextStep digitizes the LOR workflow end to end: students submit requests with su
 ## Features
 
 ### Student
-- Submit LOR requests with faculty selection, purpose, institution, program, deadline, SOP and resume.
-- Track request status with a timeline, faculty remarks and file links.
+- Choose one or two faculty members when submitting an LOR request (selection is mandatory; the second faculty member is optional). Each selected faculty member receives their own request and writes their own letter.
+- Submit supporting details and documents including purpose, institution, program, deadline, SOP and resume.
+- Track each request's status with a timeline, faculty remarks and file links.
+- Download approved letters in one click as PDFs in the official GSSS college-template format, with a filename that identifies the student and faculty member.
+- Request changes to an approved letter with a note; the request returns to the faculty member for editing and re-approval, after which a fresh PDF is generated.
 - Withdraw pending requests and update placement or higher-studies outcomes after approval.
-- Download the generated LOR PDF once approved.
 
 ### Faculty
 - Review assigned requests with status and search filters, pagination and overdue highlights.
 - Draft letters from Higher Studies, Job / Internship and General templates.
 - Edit the letter body, reset to the selected template, preview, approve or reject with remarks.
-- Automatic PDF generation and student notification on approval.
+- See student change-request notes and edit the existing letter before re-approving.
+- Automatic PDF generation in the official GSSS college template and student notification on approval.
 
 ### Coordinator and Admin
 - Search and filter all LOR requests with a read-only detail panel.
@@ -39,7 +42,7 @@ NextStep digitizes the LOR workflow end to end: students submit requests with su
 - Account status enforcement for pending, active, read-only and deactivated users.
 - Forgot-password and password-reset flow using Supabase Auth.
 - In-app notification bell with unread counts and mark-read actions.
-- Transactional email templates for request, decision, withdrawal, reminder and account events.
+- Transactional email templates for request, decision, change-request, withdrawal, reminder and account events.
 - Daily reminder job for requests pending longer than three days, once per 48 hours.
 - File validation for PDF, DOC and DOCX uploads up to 5 MB with sanitized storage paths.
 
@@ -47,8 +50,8 @@ NextStep digitizes the LOR workflow end to end: students submit requests with su
 
 | Role | Capabilities |
 | --- | --- |
-| Student | Self-register, create and view own requests, withdraw pending requests, update outcomes, download PDFs |
-| Faculty | Register for admin approval, view assigned requests, draft and edit letters, approve or reject requests |
+| Student | Self-register, create requests with 1–2 faculty, view own requests, withdraw pending requests, request edits to approved letters, update outcomes, download PDFs |
+| Faculty | Register for admin approval, view assigned requests, draft and edit letters, approve or reject requests, re-approve revised requests |
 | Coordinator | View all requests and analytics, export reports, view users |
 | Admin | Approve or reject faculty accounts, manage user roles and statuses, view system health |
 
@@ -79,6 +82,8 @@ Express API (Render)
 - The backend validates tokens and enforces role and ownership rules before accessing data.
 - Privileged database and storage operations use the Supabase service role key on the server only.
 - Uploaded documents and generated LOR PDFs are stored in the public Supabase Storage bucket `nextstep-files`.
+- Selecting two faculty members creates two independent `lor_requests` rows, one per faculty, so no schema migration is required. Each approved request produces its own letter PDF.
+- Generated PDFs use the official GSSS letterhead asset (`backend/src/assets/gsss-letterhead.jpg`) on every page, followed by the title "To Whom It May Concern", a justified Times-Roman letter body, and a faculty signature block with designation, department, college address and contact details.
 
 ## Project Structure
 
@@ -92,6 +97,7 @@ NextStep/
 │   │   │                      notifications, admin, public
 │   │   ├── services/          email, notifications, PDF, templates, cron
 │   │   └── utils/             storage helper and database client
+│   ├── src/assets/            official GSSS letterhead used in generated PDFs
 │   ├── .env.example
 │   └── package.json
 ├── frontend/
@@ -177,7 +183,7 @@ Open http://localhost:5173.
 | `FRONTEND_URL` | Production | Allowed CORS origin, for example the Vercel production URL |
 | `RESEND_API_KEY` | Optional | Resend API key; use `skip_for_now` or omit to log emails instead of sending |
 | `RESEND_FROM` | Optional | Sender identity for outgoing email |
-| `COLLEGE_ADDRESS` | Optional | Letterhead address printed on PDFs; defaults to KRS Road, Metagalli, Mysuru, Karnataka 570016 |
+| `COLLEGE_ADDRESS` | Optional | College address printed in the PDF signature block; defaults to KRS Road, Metagalli, Mysuru, Karnataka 570016 |
 | `PORT` | Optional | API port; defaults to 5000 and is provided automatically on Render |
 | `NODE_ENV` | Optional | Set to `production` on Render |
 
@@ -195,8 +201,8 @@ Open http://localhost:5173.
 | --- | --- |
 | Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/refresh`, `POST /api/auth/forgot-password` |
 | Public | `GET /api/public/stats`, `GET /api/public/health`, `GET /health` |
-| LOR requests | `POST /api/lor`, `GET /api/lor`, `GET /api/lor/:id`, `GET /api/lor/:id/download` |
-| Student actions | `PATCH /api/lor/:id/withdraw`, `PATCH /api/lor/:id/outcome` |
+| LOR requests | `POST /api/lor` (accepts `faculty_id` and optional `faculty_id_2`), `GET /api/lor`, `GET /api/lor/:id`, `GET /api/lor/:id/download`, `GET /api/lor/:id/pdf` (one-click attachment download) |
+| Student actions | `PATCH /api/lor/:id/withdraw`, `PATCH /api/lor/:id/request-changes`, `PATCH /api/lor/:id/outcome` |
 | Faculty actions | `GET /api/lor/:id/draft`, `PATCH /api/lor/:id/decision` |
 | Profile | `GET /api/profile`, `PATCH /api/profile`, `GET /api/profile/faculty` |
 | Notifications | `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` |

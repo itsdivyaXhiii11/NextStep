@@ -5,6 +5,7 @@ const { authMiddleware, requireRole } = require('../middleware/auth');
 const emailService = require('../services/emailService');
 const { notify } = require('../services/notificationService');
 const { uploadToStorage } = require('../utils/storage');
+const { cleanAdditionalInfo } = require('../services/pdfService');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_EXTS = ['.pdf', '.doc', '.docx'];
@@ -63,16 +64,25 @@ function canAccessRequest(user, lor) {
   return false;
 }
 
-// Student: submit new LOR request
+// Student: submit new LOR request. Students must choose at least one faculty
+// member and may add a second faculty member for the same request.
 router.post('/', authMiddleware, requireRole('student'), uploadFields, async (req, res) => {
-  const { faculty_id, purpose, institution_name, program_name, deadline, additional_info } = req.body;
+  const { faculty_id, faculty_id_2, purpose, institution_name, program_name, deadline, additional_info } = req.body;
   const sb = req.supabase;
 
   try {
     const cleanFacultyId = String(faculty_id || '').trim();
+    const cleanFacultyId2 = String(faculty_id_2 || '').trim();
     const cleanPurpose = String(purpose || '').trim();
 
-    if (!cleanFacultyId) return res.status(400).json({ error: 'Please select a faculty member.' });
+    if (!cleanFacultyId) return res.status(400).json({ error: 'Please select at least one faculty member.' });
+    if (cleanFacultyId2 && cleanFacultyId2 === cleanFacultyId) {
+      return res.status(400).json({ error: 'Please choose two different faculty members.' });
+    }
+    const selectedFacultyIds = [cleanFacultyId, cleanFacultyId2].filter(Boolean);
+    if (selectedFacultyIds.length > 2) {
+      return res.status(400).json({ error: 'You can choose up to two faculty members.' });
+    }
     if (!cleanPurpose) return res.status(400).json({ error: 'Purpose is required.' });
     if (deadline && Number.isNaN(Date.parse(deadline))) {
       return res.status(400).json({ error: 'Invalid deadline date.' });
@@ -83,28 +93,39 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       || validateUploadedFile(req.files?.resume?.[0], 'Resume');
     if (fileError) return res.status(400).json({ error: fileError });
 
-    // Chosen faculty must be an existing, active faculty member
-    const { data: faculty, error: facultyError } = await sb
+    // Every chosen faculty member must be an existing, active faculty member.
+    const { data: faculties, error: facultyError } = await sb
       .from('users')
       .select('id, name, email, role, status')
-      .eq('id', cleanFacultyId)
-      .maybeSingle();
+      .in('id', selectedFacultyIds);
 
-    if (facultyError || !faculty || faculty.role !== 'faculty' || faculty.status !== 'active') {
-      return res.status(400).json({ error: 'Selected faculty member is not available. Please choose an active faculty member.' });
+    if (facultyError) {
+      return res.status(500).json({ error: 'Could not verify the selected faculty members. Please try again.' });
     }
 
-    // Block duplicate pending requests to the same faculty
-    const { data: duplicates } = await sb
-      .from('lor_requests')
-      .select('id')
-      .eq('student_id', req.user.id)
-      .eq('faculty_id', cleanFacultyId)
-      .eq('status', 'pending')
-      .limit(1);
+    const facultyById = new Map((faculties || []).map(f => [f.id, f]));
+    const chosenFaculties = selectedFacultyIds.map(id => facultyById.get(id));
 
+    if (chosenFaculties.some(f => !f || f.role !== 'faculty' || f.status !== 'active')) {
+      return res.status(400).json({ error: 'One or more selected faculty members are not available. Please choose active faculty members.' });
+    }
+
+    // Block duplicate pending requests to any of the selected faculty.
+    const { data: duplicates, error: duplicateError } = await sb
+      .from('lor_requests')
+      .select('faculty_id')
+      .eq('student_id', req.user.id)
+      .eq('status', 'pending')
+      .in('faculty_id', selectedFacultyIds);
+
+    if (duplicateError) {
+      return res.status(500).json({ error: 'Could not check existing requests. Please try again.' });
+    }
     if (duplicates?.length) {
-      return res.status(409).json({ error: 'You already have a pending LOR request with this faculty member.' });
+      const names = duplicates.map(d => facultyById.get(d.faculty_id)?.name).filter(Boolean);
+      return res.status(409).json({
+        error: `You already have a pending LOR request with ${names.length ? names.join(' and ') : 'one of the selected faculty members'}.`,
+      });
     }
 
     let sop_url = null;
@@ -134,9 +155,9 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       return res.status(502).json({ error: 'Could not upload your files. Please try again.' });
     }
 
-    const { data: lor, error } = await sb.from('lor_requests').insert({
+    const rows = selectedFacultyIds.map(fid => ({
       student_id: req.user.id,
-      faculty_id: cleanFacultyId,
+      faculty_id: fid,
       purpose: cleanPurpose,
       institution_name: institution_name || null,
       program_name: program_name || null,
@@ -145,27 +166,38 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       sop_url,
       resume_url,
       status: 'pending',
-    }).select().single();
+    }));
 
+    const { data: inserted, error } = await sb.from('lor_requests').insert(rows).select();
     if (error) return res.status(400).json({ error: error.message });
 
+    const lors = inserted || [];
     const student = { name: req.user.name, usn: req.user.usn, branch: req.user.branch };
 
-    // In-app notification for the faculty member (never throws)
-    await notify(sb, {
-      userId: faculty.id,
-      title: 'New LOR request',
-      message: `${student.name || 'A student'}${student.usn ? ` (${student.usn})` : ''} has requested an LOR for ${lor.institution_name || lor.purpose}.`,
-      type: 'lor',
-      lorId: lor.id,
-    });
+    for (const lor of lors) {
+      const faculty = facultyById.get(lor.faculty_id);
+      if (!faculty) continue;
 
-    // Email notification for the faculty member
-    if (faculty.email) {
-      await emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
+      // In-app notification for each faculty member (never throws)
+      await notify(sb, {
+        userId: faculty.id,
+        title: 'New LOR request',
+        message: `${student.name || 'A student'}${student.usn ? ` (${student.usn})` : ''} has requested an LOR for ${lor.institution_name || lor.purpose}.`,
+        type: 'lor',
+        lorId: lor.id,
+      });
+
+      // Email notification for each faculty member
+      if (faculty.email) {
+        await emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
+      }
     }
 
-    res.status(201).json({ message: 'LOR request submitted successfully', lor });
+    res.status(201).json({
+      message: `LOR request submitted to ${lors.length} faculty member${lors.length === 1 ? '' : 's'}`,
+      lor: lors[0],
+      lors,
+    });
   } catch (err) {
     req.logger.error('LOR submit error', { err: err.message });
     res.status(500).json({ error: 'Failed to submit LOR request' });
@@ -299,6 +331,78 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
   }
 });
 
+// Student: reopen an approved request when they want the letter edited.
+// The request goes back to the assigned faculty with the change note attached.
+router.patch('/:id/request-changes', authMiddleware, requireRole('student'), async (req, res) => {
+  const note = String(req.body?.note || '').replace(/\s+/g, ' ').trim();
+  if (!note) return res.status(400).json({ error: 'Please describe the changes you need.' });
+  if (note.length > 1000) return res.status(400).json({ error: 'Change request must be 1000 characters or fewer.' });
+
+  const sb = req.supabase;
+
+  try {
+    const { data: existing, error: fetchError } = await sb
+      .from('lor_requests')
+      .select('id, student_id, faculty_id, additional_info, status')
+      .eq('id', req.params.id)
+      .single();
+
+    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (existing.student_id !== req.user.id) {
+      return res.status(403).json({ error: 'You can only request changes to your own requests' });
+    }
+    if (existing.status !== 'approved') {
+      return res.status(400).json({ error: 'Only approved requests can be reopened for changes' });
+    }
+
+    const originalInfo = cleanAdditionalInfo(existing.additional_info);
+    const updatedInfo = `${originalInfo ? `${originalInfo}\n\n` : ''}[Change requested] ${note}`;
+
+    const { data: updated, error } = await sb
+      .from('lor_requests')
+      .update({
+        status: 'pending',
+        pdf_url: null,
+        approved_at: null,
+        decision_at: null,
+        faculty_remarks: null,
+        additional_info: updatedInfo,
+      })
+      .eq('id', req.params.id)
+      .eq('student_id', req.user.id)
+      .eq('status', 'approved')
+      .select(`
+        *,
+        student:users!lor_requests_student_id_fkey(name, email, usn, branch, batch),
+        faculty:users!lor_requests_faculty_id_fkey(name, email, designation, department, phone)
+      `)
+      .single();
+
+    if (error || !updated) {
+      return res.status(409).json({ error: 'This request can no longer be reopened for changes.' });
+    }
+
+    const student = { name: req.user.name, usn: req.user.usn, branch: req.user.branch };
+
+    await notify(sb, {
+      userId: existing.faculty_id,
+      title: 'Change requested',
+      message: `${student.name || 'A student'}${student.usn ? ` (${student.usn})` : ''} requested changes to their LOR: ${note}`,
+      type: 'lor',
+      lorId: updated.id,
+    });
+
+    if (updated.faculty?.email) {
+      await emailService.sendLORChangeRequest(updated.faculty.email, updated.faculty.name, student, updated, note);
+    }
+
+    res.json({ message: 'Change request sent to faculty', lor: updated });
+  } catch (err) {
+    req.logger.error('Request changes error', { err: err.message });
+    res.status(500).json({ error: 'Failed to send change request' });
+  }
+});
+
 // Student: update placement outcome (own, approved requests only)
 router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req, res) => {
   const { placement_status, company_name, offer_type, package_lpa, program_admitted } = req.body || {};
@@ -371,6 +475,47 @@ router.get('/:id/download', authMiddleware, async (req, res) => {
   }
   if (!data.pdf_url) return res.status(404).json({ error: 'PDF not available' });
   res.json({ url: data.pdf_url });
+});
+
+// One-click PDF download: stream the generated college-template PDF as an
+// attachment so the browser saves it directly instead of opening a viewer.
+router.get('/:id/pdf', authMiddleware, async (req, res) => {
+  const { data, error } = await req.supabase.from('lor_requests')
+    .select(`
+      id, student_id, faculty_id, pdf_url, status,
+      student:users!lor_requests_student_id_fkey(name, usn),
+      faculty:users!lor_requests_faculty_id_fkey(name)
+    `)
+    .eq('id', req.params.id)
+    .single();
+
+  if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (!canAccessRequest(req.user, data)) {
+    return res.status(403).json({ error: 'You do not have permission to download this PDF' });
+  }
+  if (data.status !== 'approved' || !data.pdf_url) {
+    return res.status(404).json({ error: 'PDF is not available until the faculty approves the letter' });
+  }
+
+  try {
+    const upstream = await fetch(data.pdf_url);
+    if (!upstream.ok) throw new Error(`Storage returned ${upstream.status}`);
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+
+    const safeStudent = `${data.student?.name || 'Student'}${data.student?.usn ? `-${data.student.usn}` : ''}`
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'Student';
+    const safeFaculty = String(data.faculty?.name || '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+    const safeName = safeFaculty ? `${safeStudent}-${safeFaculty}` : safeStudent;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="LOR-${safeName}.pdf"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.send(buffer);
+  } catch (err) {
+    req.logger.error('PDF download proxy error', { err: err.message });
+    res.status(502).json({ error: 'Could not download the LOR PDF. Please try again.' });
+  }
 });
 
 module.exports = router;

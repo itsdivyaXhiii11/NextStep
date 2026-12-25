@@ -118,12 +118,12 @@ export default function LetterEditor({ request, onDone }) {
 
           {preview ? (
             <div className="bg-white border border-gray-200 rounded-xl p-5 max-h-96 overflow-y-auto shadow-sm">
-              <p className="text-xs text-gray-400 mb-3">Preview — final PDF also includes the letterhead, reference number, date, signature block and footer.</p>
+              <p className="text-xs text-gray-400 mb-3">Preview — the final PDF uses the official GSSS college letterhead with the title "To Whom It May Concern", followed by this letter body and your signature block.</p>
               <pre className="whitespace-pre-wrap font-serif text-sm text-gray-800 leading-relaxed">{letter}</pre>
             </div>
           ) : (
             <div>
-              <label className="text-xs text-gray-500 block mb-1">Letter body (editable — this exact text goes into the PDF)</label>
+              <label className="text-xs text-gray-500 block mb-1">Letter body (editable — this text goes into the official college-template PDF)</label>
               <textarea
                 className="form-input text-sm resize-y leading-relaxed font-serif min-h-[240px] bg-white"
                 rows={14}

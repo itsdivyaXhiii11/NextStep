@@ -38,6 +38,17 @@ function isOverdue(req) {
   return endOfDeadline.getTime() < Date.now()
 }
 
+function splitAdditionalInfo(value) {
+  const raw = String(value || '')
+  const marker = '\n\n[Change requested] '
+  const idx = raw.lastIndexOf(marker)
+  if (idx === -1) return { original: raw, changeNote: '' }
+  return {
+    original: raw.slice(0, idx).trim(),
+    changeNote: raw.slice(idx + marker.length).trim(),
+  }
+}
+
 export default function FacultyRequests() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [filter, setFilter] = useState(() => {
@@ -131,6 +142,7 @@ export default function FacultyRequests() {
           <div className="space-y-3">
             {requests.map(req => {
               const overdue = isOverdue(req)
+              const info = splitAdditionalInfo(req.additional_info)
               return (
                 <div key={req.id} className={`card overflow-hidden ${overdue ? 'ring-1 ring-red-200 border-red-200' : ''}`}>
                   {/* Header */}
@@ -176,10 +188,17 @@ export default function FacultyRequests() {
                           ))}
                         </div>
 
-                        {req.additional_info && (
+                        {info.changeNote && (
+                          <div className="bg-amber-50 rounded-xl p-3 text-sm text-amber-900 border border-amber-200/70">
+                            <p className="text-xs font-semibold text-amber-700 mb-1">Change requested by student</p>
+                            {info.changeNote}
+                          </div>
+                        )}
+
+                        {info.original && (
                           <div className="bg-white rounded-xl p-3 text-sm text-gray-600 border border-gray-100">
                             <p className="text-xs text-gray-400 mb-1">Additional notes</p>
-                            {req.additional_info}
+                            {info.original}
                           </div>
                         )}
 
