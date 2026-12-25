@@ -166,7 +166,7 @@ router.patch('/:id/decision', authMiddleware, requireRole('faculty'), async (req
         lorId: saved.id,
       });
       if (student?.email) {
-        await emailService.sendLORApproved(student.email, student.name, saved, saved.pdf_url);
+        emailService.sendLORApproved(student.email, student.name, saved, saved.pdf_url);
       }
     } else {
       await notify(sb, {
@@ -177,7 +177,7 @@ router.patch('/:id/decision', authMiddleware, requireRole('faculty'), async (req
         lorId: saved.id,
       });
       if (student?.email) {
-        await emailService.sendLORRejected(student.email, student.name, saved, trimmedRemarks);
+        emailService.sendLORRejected(student.email, student.name, saved, trimmedRemarks);
       }
     }
 

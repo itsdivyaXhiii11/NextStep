@@ -55,7 +55,8 @@ module.exports = function startCron(supabase, logger) {
 
         // Email reminder
         if (faculty.email) {
-          await emailService.sendLORReminder(faculty.email, faculty.name, lor, lor.student);
+          const sent = await emailService.sendLORReminder(faculty.email, faculty.name, lor, lor.student);
+          if (!sent) logger.error('Reminder email failed', { id: lor.id });
         }
 
         // Mark this request as reminded so we wait another 48h before the next reminder

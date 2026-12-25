@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [form, setForm] = useState({ email: '', password: '' })
   const [showPw, setShowPw] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -21,7 +22,9 @@ export default function LoginPage() {
       const user = await login(form.email, form.password)
       toast.success(`Welcome back, ${user.name.split(' ')[0]}!`)
       const map = { student: '/student', faculty: '/faculty', coordinator: '/coordinator', admin: '/admin' }
-      navigate(map[user.role] || '/')
+      // Return to the page an email link pointed to, if it belongs to this role
+      const from = location.state?.from
+      navigate(from?.startsWith(map[user.role] + '/') ? from : map[user.role] || '/')
     } catch (err) {
       toast.error(err.response?.data?.error || 'Invalid credentials')
     } finally {
