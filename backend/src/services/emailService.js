@@ -95,7 +95,7 @@ async function sendLORRequest(facultyEmail, facultyName, student, lor) {
       <tr><td style="padding:6px 0;color:#6b7280;">Deadline</td><td style="padding:6px 0;">${lor?.deadline ? escapeHtml(new Date(lor.deadline).toLocaleDateString('en-IN')) : 'Not specified'}</td></tr>
     </table>
     ${button(requestPath('faculty', lor), 'Review request')}`;
-  await send(facultyEmail, `New LOR Request from ${student?.name || 'a student'}`, layout('New LOR Request', body));
+  return send(facultyEmail, `New LOR Request from ${student?.name || 'a student'}`, layout('New LOR Request', body));
 }
 
 async function sendLORApproved(studentEmail, studentName, lor, pdfUrl) {
@@ -107,7 +107,7 @@ async function sendLORApproved(studentEmail, studentName, lor, pdfUrl) {
     ${pdfUrl ? `<p style="margin:18px 0;"><a href="${escapeHtml(pdfUrl)}" style="background:#2563EB;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Download Your LOR</a></p>` : ''}
     <p>Best wishes for your journey ahead!</p>
     <p>— GSSS NextStep</p>`;
-  await send(studentEmail, 'Your LOR has been approved', layout('LOR Approved', body));
+  return send(studentEmail, 'Your LOR has been approved', layout('LOR Approved', body));
 }
 
 async function sendLORRejected(studentEmail, studentName, lor, remarks) {
@@ -120,7 +120,7 @@ async function sendLORRejected(studentEmail, studentName, lor, remarks) {
     <p>Please contact your faculty for further guidance.</p>
     ${button(requestPath('student', lor), 'View request')}
     <p>— GSSS NextStep</p>`;
-  await send(studentEmail, 'Update on Your LOR Request', layout('LOR Request Update', body));
+  return send(studentEmail, 'Update on Your LOR Request', layout('LOR Request Update', body));
 }
 
 // Sent when a student withdraws a pending request.
@@ -131,7 +131,7 @@ async function sendLORWithdrawn(facultyEmail, facultyName, student, lor) {
     <p><b>${escapeHtml(student?.name || 'A student')}</b>${student?.usn ? ` (USN: ${escapeHtml(student.usn)})` : ''} has withdrawn their LOR request for <b>${escapeHtml(lor?.institution_name || lor?.purpose || 'their application')}</b>.</p>
     <p>No action is needed from you for this request.</p>
     <p>— GSSS NextStep</p>`;
-  await send(facultyEmail, `LOR request withdrawn by ${student?.name || 'a student'}`, layout('LOR Request Withdrawn', body));
+  return send(facultyEmail, `LOR request withdrawn by ${student?.name || 'a student'}`, layout('LOR Request Withdrawn', body));
 }
 
 // Sent by the reminder cron job to faculty with pending requests older than 3 days.
@@ -147,7 +147,7 @@ async function sendLORReminder(facultyEmail, facultyName, lor, student) {
     </table>
     ${button(requestPath('faculty', lor), 'Review request')}
     <p>— GSSS NextStep</p>`;
-  await send(facultyEmail, `Reminder: pending LOR request from ${student?.name || 'a student'}`, layout('Reminder: Pending LOR Request', body));
+  return send(facultyEmail, `Reminder: pending LOR request from ${student?.name || 'a student'}`, layout('Reminder: Pending LOR Request', body));
 }
 
 // Sent when a student asks for edits to an already-approved letter.
@@ -161,7 +161,7 @@ async function sendLORChangeRequest(facultyEmail, facultyName, student, lor, not
     <p>The request is back in your pending queue. Please edit the letter text and approve it again to generate the updated PDF.</p>
     ${button(requestPath('faculty', lor), 'Edit letter')}
     <p>— GSSS NextStep</p>`;
-  await send(facultyEmail, `Change requested for ${student?.name || 'a student'}'s LOR`, layout('LOR Change Requested', body));
+  return send(facultyEmail, `Change requested for ${student?.name || 'a student'}'s LOR`, layout('LOR Change Requested', body));
 }
 
 // Account approval / rejection (used by Member 1's admin approval endpoints).
@@ -172,7 +172,7 @@ async function sendAccountApproved(email, name) {
     <p>Your GSSS NextStep account has been <b>approved</b>. You can now sign in and start using the portal.</p>
     ${button('/login', 'Sign in')}
     <p>— GSSS NextStep</p>`;
-  await send(email, 'Your GSSS NextStep account has been approved', layout('Account Approved', body));
+  return send(email, 'Your GSSS NextStep account has been approved', layout('Account Approved', body));
 }
 
 async function sendAccountRejected(email, name, reason) {
@@ -183,7 +183,7 @@ async function sendAccountRejected(email, name, reason) {
     ${reason ? `<div style="background:#fef2f2;border-left:3px solid #ef4444;padding:10px 14px;margin:14px 0;"><b>Reason:</b> ${escapeHtml(reason)}</div>` : ''}
     <p>Please contact the placement department for further help.</p>
     <p>— GSSS NextStep</p>`;
-  await send(email, 'Update on your GSSS NextStep account request', layout('Account Request Update', body));
+  return send(email, 'Update on your GSSS NextStep account request', layout('Account Request Update', body));
 }
 
 // Generic wrapper so admin routes can call one function with a decision string.
