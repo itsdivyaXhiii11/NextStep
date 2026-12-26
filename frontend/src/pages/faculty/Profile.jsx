@@ -4,14 +4,13 @@ import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
+import { BRANCHES } from '../../constants/academics'
 
 const NAV = [
   { to: '/faculty',          label: 'Dashboard', icon: LayoutDashboard },
   { to: '/faculty/requests', label: 'Requests',  icon: List },
   { to: '/faculty/profile',  label: 'Profile',   icon: User },
 ]
-
-const BRANCHES = ['CSE', 'ISE', 'ECE', 'EEE', 'ME', 'Civil', 'AI & ML', 'Data Science']
 
 export default function FacultyProfile() {
   const { user, fetchProfile } = useAuth()

@@ -4,8 +4,8 @@ import { GraduationCap, FileText, Eye, EyeOff, ShieldCheck, Mail, UserRound, Loc
 import AuthShell from '../components/AuthShell'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
+import { BRANCHES } from '../constants/academics'
 
-const BRANCHES = ['CSE', 'ISE', 'ECE', 'EEE', 'ME', 'Civil', 'AI & ML', 'Data Science']
 const YEAR = new Date().getFullYear()
 const BATCHES = Array.from({ length: 8 }, (_, i) => YEAR + 2 - i)
 

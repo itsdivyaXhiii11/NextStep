@@ -6,6 +6,7 @@ import {
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
+import { BRANCHES } from '../../constants/academics'
 
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
@@ -14,7 +15,6 @@ const NAV = [
   { to: '/coordinator/users',    label: 'Users',     icon: Users },
 ]
 
-const BRANCHES = ['CSE', 'ISE', 'ECE', 'EEE', 'ME', 'Civil', 'AI & ML', 'Data Science']
 const PAGE_SIZE = 10
 
 const STATUS_STYLE = {
