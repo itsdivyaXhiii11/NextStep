@@ -140,4 +140,20 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
   }
 });
 
+// Higher-education destinations for recent batches. Stored in a private
+// Supabase Storage object because the live schema has no alumni table.
+router.get('/higher-education', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
+  try {
+    const { data, error } = await req.supabase.storage
+      .from('nextstep-data')
+      .download('higher-education/2023-24.json');
+    if (error) throw error;
+    const records = JSON.parse(await data.text());
+    res.json({ batch: '2023-24', count: records.length, records });
+  } catch (err) {
+    req.logger.error('Higher education data error', { err: err.message });
+    res.status(500).json({ error: 'Higher education data unavailable' });
+  }
+});
+
 module.exports = router;

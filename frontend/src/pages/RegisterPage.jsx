@@ -4,7 +4,7 @@ import { GraduationCap, FileText, Eye, EyeOff, ShieldCheck, Mail, UserRound, Loc
 import AuthShell from '../components/AuthShell'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES } from '../constants/academics'
+import { BRANCHES, FACULTY_DEPARTMENTS } from '../constants/academics'
 
 const YEAR = new Date().getFullYear()
 const BATCHES = Array.from({ length: 8 }, (_, i) => YEAR + 2 - i)
@@ -137,7 +137,7 @@ export default function RegisterPage() {
               <label className="form-label">Department</label>
               <select className="form-select" value={form.department} onChange={e => set('department', e.target.value)} required>
                 <option value="">Select department</option>
-                {BRANCHES.map(b => <option key={b}>{b}</option>)}
+                {FACULTY_DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
               </select>
             </div>
             <div>

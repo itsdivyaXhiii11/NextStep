@@ -4,7 +4,7 @@ import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES } from '../../constants/academics'
+import { FACULTY_DEPARTMENTS } from '../../constants/academics'
 
 const NAV = [
   { to: '/faculty',          label: 'Dashboard', icon: LayoutDashboard },
@@ -71,7 +71,10 @@ export default function FacultyProfile() {
             <div><label className="form-label">Department</label>
               <select className="form-select" value={form.department} onChange={e => set('department', e.target.value)}>
                 <option value="">Select</option>
-                {BRANCHES.map(b => <option key={b}>{b}</option>)}
+                {(FACULTY_DEPARTMENTS.includes(form.department) || !form.department
+                  ? FACULTY_DEPARTMENTS
+                  : [form.department, ...FACULTY_DEPARTMENTS]
+                ).map(d => <option key={d}>{d}</option>)}
               </select></div>
             <div><label className="form-label">Phone</label>
               <input className="form-input" value={form.phone} onChange={e => set('phone', e.target.value)} /></div>

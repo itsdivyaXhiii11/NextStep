@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, List, BarChart2, Users, Download, Filter } from 'lucide-react'
+import { LayoutDashboard, List, BarChart2, Users, Download, Filter, GraduationCap } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
@@ -25,9 +25,16 @@ function formatDate(value) {
 
 export default function CoordReports() {
   const [data, setData] = useState([])
+  const [higherEd, setHigherEd] = useState(null)
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState({ status: '', branch: '', from: '', to: '' })
   const set = (k, v) => setFilters(f => ({ ...f, [k]: v }))
+
+  useEffect(() => {
+    api.get('/analytics/higher-education')
+      .then(r => setHigherEd(r.data))
+      .catch(() => setHigherEd(null))
+  }, [])
 
   async function fetchReport() {
     setLoading(true)
@@ -132,6 +139,36 @@ export default function CoordReports() {
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">{formatDate(r.decision_at || r.approved_at) || '—'}</td>
                     <td className="px-4 py-3 text-gray-600 text-xs">{r.placement_status || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {higherEd?.records?.length > 0 && (
+          <div className="card overflow-x-auto">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+              <h3 className="font-display font-semibold text-gray-900 flex items-center gap-2">
+                <GraduationCap size={16} className="text-primary" /> Higher Education · {higherEd.batch}
+              </h3>
+              <span className="text-xs text-gray-400">{higherEd.count} records</span>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-100">
+                <tr>
+                  {['Student', 'USN', 'PG Course', 'Institution'].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {higherEd.records.map(r => (
+                  <tr key={r.usn} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-4 py-3 font-medium text-gray-800">{r.name}</td>
+                    <td className="px-4 py-3 text-gray-500">{r.usn}</td>
+                    <td className="px-4 py-3 text-gray-600">{r.pg_course}</td>
+                    <td className="px-4 py-3 text-gray-600">{r.institution}</td>
                   </tr>
                 ))}
               </tbody>
