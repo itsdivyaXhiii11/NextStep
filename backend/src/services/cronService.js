@@ -4,8 +4,8 @@ const { notify } = require('./notificationService');
 const emailService = require('./emailService');
 
 module.exports = function startCron(supabase, logger) {
-  // Keep-alive ping every 14 minutes (prevents Render sleep)
-  cron.schedule('*/14 * * * *', () => {
+  // Keep-alive ping every 10 minutes (prevents Render free-tier sleep)
+  cron.schedule('*/10 * * * *', () => {
     const url = process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`;
     try {
       if (url.startsWith('https')) {

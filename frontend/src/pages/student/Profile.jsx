@@ -4,6 +4,7 @@ import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
+import { batchLabel } from '../../constants/academics'
 
 const NAV = [
   { to: '/student',          label: 'Dashboard',  icon: LayoutDashboard },
@@ -46,7 +47,7 @@ export default function StudentProfile() {
             {[
               { label: 'USN',    value: user?.usn },
               { label: 'Branch', value: user?.branch },
-              { label: 'Batch',  value: user?.batch },
+              { label: 'Batch',  value: batchLabel(user?.batch) },
               { label: 'Role',   value: user?.role },
             ].map(f => (
               <div key={f.label} className="bg-gray-50 rounded-xl px-3 py-2.5">

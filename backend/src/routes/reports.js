@@ -31,13 +31,14 @@ async function fetchAllForReport(sb) {
 
 router.get('/export', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
   const sb = req.supabase;
-  const { branch, status, from, to } = req.query;
+  const { branch, batch, status, from, to } = req.query;
 
   try {
     let rows = await fetchAllForReport(sb);
 
     if (status) rows = rows.filter(r => r.status === status);
     if (branch) rows = rows.filter(r => r.student?.branch === branch);
+    if (batch) rows = rows.filter(r => Number(r.student?.batch) === Number(batch));
     // "To" must include the whole selected day
     if (from) {
       const fromDate = new Date(`${from}T00:00:00`);

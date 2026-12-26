@@ -10,7 +10,7 @@ import OfferLetterModal, {
 } from '../../components/OfferLetterModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES } from '../../constants/academics'
+import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
 
 const NAV = [
   { to: '/coordinator',            label: 'Dashboard',              icon: LayoutDashboard },
@@ -20,7 +20,7 @@ const NAV = [
   { to: '/coordinator/users',      label: 'Users',                  icon: Users },
 ]
 
-const EMPTY_FILTERS = { search: '', category: '', status: '', company: '', branch: '' }
+const EMPTY_FILTERS = { search: '', category: '', status: '', company: '', branch: '', batch: '' }
 
 function filenameFromDisposition(disposition, fallback) {
   const match = /filename="([^"]+)"/i.exec(disposition || '')
@@ -64,6 +64,11 @@ export default function CoordPlacements() {
     return [...set]
   }, [records])
 
+  const batchChoices = useMemo(
+    () => batchOptions(records.map(r => r.student?.batch).filter(Boolean)),
+    [records],
+  )
+
   const filtered = useMemo(() => {
     const q = filters.search.trim().toLowerCase()
     return records.filter(r => {
@@ -71,10 +76,12 @@ export default function CoordPlacements() {
       if (filters.status && r.status !== filters.status) return false
       if (filters.company && (r.company || '').trim().toLowerCase() !== filters.company.toLowerCase()) return false
       if (filters.branch && r.student?.branch !== filters.branch) return false
+      if (filters.batch && Number(r.student?.batch) !== Number(filters.batch)) return false
       if (!q) return true
       return [
         r.company, r.role, r.location, r.student?.name, r.student?.usn,
-        r.student?.branch, r.student?.batch, r.student?.email,
+        r.student?.branch, r.student?.batch, r.student?.batch ? batchLabel(r.student.batch) : '',
+        r.student?.email,
       ].some(v => String(v || '').toLowerCase().includes(q))
     })
   }, [records, filters])
@@ -114,37 +121,37 @@ export default function CoordPlacements() {
     {
       key: 'total', label: 'Total Offers', value: s.total, icon: Briefcase,
       color: 'text-primary bg-primary-soft',
-      active: !filters.category && !filters.status && !filters.company && !filters.branch && !filters.search,
+      active: !filters.category && !filters.status && !filters.company && !filters.branch && !filters.batch && !filters.search,
       onClick: () => clearFilters(),
     },
     {
       key: 'placements', label: 'Placements', value: s.placements, icon: Building2,
       color: 'text-indigo-600 bg-indigo-50',
-      active: filters.category === 'Placement' && !filters.status,
+      active: filters.category === 'Placement' && !filters.status && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, category: 'Placement' }),
     },
     {
       key: 'internships', label: 'Internships', value: s.internships, icon: GraduationCap,
       color: 'text-teal-600 bg-teal-50',
-      active: filters.category === 'Internship' && !filters.status,
+      active: filters.category === 'Internship' && !filters.status && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, category: 'Internship' }),
     },
     {
       key: 'verified', label: 'Verified', value: s.verified, icon: CheckCircle,
       color: 'text-emerald-600 bg-emerald-50',
-      active: filters.status === 'approved' && !filters.category,
+      active: filters.status === 'approved' && !filters.category && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, status: 'approved' }),
     },
     {
       key: 'pending', label: 'Pending verification', value: s.pending, icon: Clock,
       color: 'text-amber-600 bg-amber-50',
-      active: filters.status === 'pending' && !filters.category,
+      active: filters.status === 'pending' && !filters.category && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, status: 'pending' }),
     },
     {
       key: 'rejected', label: 'Needs attention', value: s.rejected, icon: XCircle,
       color: 'text-red-500 bg-red-50',
-      active: filters.status === 'rejected' && !filters.category,
+      active: filters.status === 'rejected' && !filters.category && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, status: 'rejected' }),
     },
     {
@@ -278,7 +285,7 @@ export default function CoordPlacements() {
                 onChange={e => setFilter('search', e.target.value)}
               />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
               <select className="form-select !py-2.5 text-sm" value={filters.category} onChange={e => setFilter('category', e.target.value)}>
                 <option value="">All types</option>
                 <option value="Placement">Placement</option>
@@ -294,6 +301,10 @@ export default function CoordPlacements() {
               <select className="form-select !py-2.5 text-sm" value={filters.branch} onChange={e => setFilter('branch', e.target.value)}>
                 <option value="">All branches</option>
                 {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+              <select className="form-select !py-2.5 text-sm" value={filters.batch} onChange={e => setFilter('batch', e.target.value)} aria-label="Filter by batch">
+                <option value="">All batches</option>
+                {batchChoices.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
               </select>
               <select className="form-select !py-2.5 text-sm" value={filters.company} onChange={e => setFilter('company', e.target.value)}>
                 <option value="">All companies</option>
@@ -376,7 +387,7 @@ export default function CoordPlacements() {
                                 <p className="font-semibold text-slate-900 text-sm leading-tight">{offer.student?.name || 'Unknown student'}</p>
                                 <p className="text-xs text-slate-500 mt-0.5">{offer.student?.usn || '—'}</p>
                                 <p className="text-[11px] text-slate-400 mt-0.5">
-                                  {offer.student?.branch || '—'} · {offer.student?.batch || '—'}
+                                  {offer.student?.branch || '—'} · {batchLabel(offer.student?.batch)}
                                 </p>
                               </div>
                             </div>

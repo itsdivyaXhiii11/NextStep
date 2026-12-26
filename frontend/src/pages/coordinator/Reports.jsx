@@ -3,7 +3,9 @@ import { LayoutDashboard, List, BarChart2, Users, Briefcase, Download, Filter, G
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES } from '../../constants/academics'
+import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
+
+const BATCHES = batchOptions()
 
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
@@ -28,7 +30,7 @@ export default function CoordReports() {
   const [data, setData] = useState([])
   const [higherEd, setHigherEd] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [filters, setFilters] = useState({ status: '', branch: '', from: '', to: '' })
+  const [filters, setFilters] = useState({ status: '', branch: '', batch: '', from: '', to: '' })
   const set = (k, v) => setFilters(f => ({ ...f, [k]: v }))
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export default function CoordReports() {
       'Company', 'Package (LPA)', 'Program Admitted',
     ]
     const rows = data.map(r => [
-      r.student?.name, r.student?.usn, r.student?.branch, r.student?.batch,
+      r.student?.name, r.student?.usn, r.student?.branch, batchLabel(r.student?.batch),
       r.faculty?.name, r.purpose, r.institution_name, r.program_name,
       r.status, formatDate(r.created_at), formatDate(r.decision_at || r.approved_at),
       r.placement_status, r.company_name, r.package_lpa, r.program_admitted,
@@ -77,7 +79,7 @@ export default function CoordReports() {
           <h3 className="font-display font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <Filter size={15} /> Filter Report
           </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
             <div>
               <label className="form-label">Status</label>
               <select className="form-select" value={filters.status} onChange={e => set('status', e.target.value)}>
@@ -93,6 +95,13 @@ export default function CoordReports() {
               <select className="form-select" value={filters.branch} onChange={e => set('branch', e.target.value)}>
                 <option value="">All</option>
                 {BRANCHES.map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Batch</label>
+              <select className="form-select" value={filters.batch} onChange={e => set('batch', e.target.value)}>
+                <option value="">All</option>
+                {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
               </select>
             </div>
             <div>
@@ -121,7 +130,7 @@ export default function CoordReports() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
-                  {['Student', 'USN', 'Branch', 'Faculty', 'Purpose', 'Institution', 'Status', 'Decision Date', 'Placement'].map(h => (
+                  {['Student', 'USN', 'Branch', 'Batch', 'Faculty', 'Purpose', 'Institution', 'Status', 'Decision Date', 'Placement'].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -132,6 +141,7 @@ export default function CoordReports() {
                     <td className="px-4 py-3 font-medium text-gray-800">{r.student?.name}</td>
                     <td className="px-4 py-3 text-gray-500">{r.student?.usn}</td>
                     <td className="px-4 py-3 text-gray-500">{r.student?.branch}</td>
+                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{batchLabel(r.student?.batch)}</td>
                     <td className="px-4 py-3 text-gray-600">{r.faculty?.name}</td>
                     <td className="px-4 py-3 text-gray-600 max-w-[140px] truncate">{r.purpose}</td>
                     <td className="px-4 py-3 text-gray-600 max-w-[160px] truncate">{r.institution_name || '—'}</td>

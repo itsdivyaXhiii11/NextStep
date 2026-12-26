@@ -97,7 +97,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
 // Kept in analytics.js because lor.js belongs to Member 2.
 router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
   const sb = req.supabase;
-  const { status, branch, faculty_id, from, to, search, page = 1, limit = 10 } = req.query;
+  const { status, branch, batch, faculty_id, from, to, search, page = 1, limit = 10 } = req.query;
 
   try {
     const select = `
@@ -110,6 +110,7 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
 
     if (status) rows = rows.filter(r => r.status === status);
     if (branch) rows = rows.filter(r => r.student?.branch === branch);
+    if (batch) rows = rows.filter(r => Number(r.student?.batch) === Number(batch));
     if (faculty_id) rows = rows.filter(r => r.faculty_id === faculty_id);
     if (from) {
       const fromDate = new Date(`${from}T00:00:00`);

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, List, BarChart2, Users, Briefcase, FileText, Clock, CheckCircle, XCircle, TrendingUp } from 'lucide-react'
+import { LayoutDashboard, List, BarChart2, Users, Briefcase, FileText, Clock, CheckCircle, TrendingUp, UserCog } from 'lucide-react'
 import Layout from '../../components/Layout'
+import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
+import { managedBranches } from '../../constants/academics'
 
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
@@ -13,8 +15,11 @@ const NAV = [
 ]
 
 export default function CoordDashboard() {
+  const { user } = useAuth()
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
+  const department = user?.department || ''
+  const branches = managedBranches(department)
 
   useEffect(() => {
     Promise.all([
@@ -30,10 +35,18 @@ export default function CoordDashboard() {
         <div className="card p-5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white">
           <p className="text-emerald-100 text-sm mb-1">Overview</p>
           <h2 className="font-display text-2xl font-semibold">GSSS NextStep</h2>
-          <p className="text-emerald-100 text-sm mt-1">All departments · Current academic year</p>
-          <Link to="/coordinator/placements" className="inline-flex items-center gap-2 mt-4 bg-white text-emerald-700 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-emerald-50 transition-colors">
-            <Briefcase size={15} /> Open Placement &amp; Internship Cell
-          </Link>
+          <p className="text-emerald-50 text-sm mt-1">
+            Department: <span className="font-semibold">{department || 'Not assigned'}</span>
+            {branches.length > 0 && <span> · Student branches: {branches.join(', ')}</span>}
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 mt-4">
+            <Link to="/coordinator/users" className="inline-flex items-center gap-2 bg-white text-emerald-700 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-emerald-50 transition-colors">
+              <UserCog size={15} /> Manage students &amp; faculty
+            </Link>
+            <Link to="/coordinator/placements" className="inline-flex items-center gap-2 bg-white/15 border border-white/25 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-white/20 transition-colors">
+              <Briefcase size={15} /> Placement &amp; Internship Cell
+            </Link>
+          </div>
         </div>
 
         {loading ? (

@@ -4,10 +4,9 @@ import { GraduationCap, FileText, Eye, EyeOff, ShieldCheck, Mail, UserRound, Loc
 import AuthShell from '../components/AuthShell'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES, FACULTY_DEPARTMENTS } from '../constants/academics'
+import { BRANCHES, FACULTY_DEPARTMENTS, batchLabel, batchOptions } from '../constants/academics'
 
-const YEAR = new Date().getFullYear()
-const BATCHES = Array.from({ length: 8 }, (_, i) => YEAR + 2 - i)
+const BATCHES = batchOptions()
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -76,7 +75,7 @@ export default function RegisterPage() {
         {form.role === 'faculty' && (
           <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 border border-amber-200/70 px-3.5 py-3 text-xs text-amber-800 leading-relaxed">
             <ShieldCheck size={15} className="shrink-0 mt-0.5 text-amber-600" />
-            <span>Faculty accounts need admin approval before you can sign in. You will be notified once approved.</span>
+            <span>Faculty accounts need department coordinator approval before you can sign in. You will be notified once approved.</span>
           </div>
         )}
 
@@ -115,10 +114,10 @@ export default function RegisterPage() {
                 </select>
               </div>
               <div>
-                <label className="form-label">Batch (Grad. Year)</label>
+                <label className="form-label">Batch</label>
                 <select className="form-select" value={form.batch} onChange={e => set('batch', e.target.value)} required>
-                  <option value="">Select</option>
-                  {BATCHES.map(y => <option key={y}>{y}</option>)}
+                  <option value="">Select batch</option>
+                  {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
                 </select>
               </div>
             </div>

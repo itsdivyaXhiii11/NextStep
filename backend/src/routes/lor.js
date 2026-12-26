@@ -107,14 +107,29 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       || validateUploadedFile(req.files?.resume?.[0], 'Resume');
     if (fileError) return res.status(400).json({ error: fileError });
 
-    // Every chosen faculty member must be an existing, active faculty member.
-    const { data: faculties, error: facultyError } = await sb
-      .from('users')
-      .select('id, name, email, role, status')
-      .in('id', selectedFacultyIds);
+    // Validate the chosen faculty and check duplicate pending requests in
+    // parallel so the submit path needs one fewer round trip.
+    const [facultyResult, duplicateResult] = await Promise.all([
+      sb
+        .from('users')
+        .select('id, name, email, role, status')
+        .in('id', selectedFacultyIds),
+      sb
+        .from('lor_requests')
+        .select('faculty_id')
+        .eq('student_id', req.user.id)
+        .eq('status', 'pending')
+        .in('faculty_id', selectedFacultyIds),
+    ]);
+
+    const { data: faculties, error: facultyError } = facultyResult;
+    const { data: duplicates, error: duplicateError } = duplicateResult;
 
     if (facultyError) {
       return res.status(500).json({ error: 'Could not verify the selected faculty members. Please try again.' });
+    }
+    if (duplicateError) {
+      return res.status(500).json({ error: 'Could not check existing requests. Please try again.' });
     }
 
     const facultyById = new Map((faculties || []).map(f => [f.id, f]));
@@ -124,17 +139,6 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       return res.status(400).json({ error: 'One or more selected faculty members are not available. Please choose active faculty members.' });
     }
 
-    // Block duplicate pending requests to any of the selected faculty.
-    const { data: duplicates, error: duplicateError } = await sb
-      .from('lor_requests')
-      .select('faculty_id')
-      .eq('student_id', req.user.id)
-      .eq('status', 'pending')
-      .in('faculty_id', selectedFacultyIds);
-
-    if (duplicateError) {
-      return res.status(500).json({ error: 'Could not check existing requests. Please try again.' });
-    }
     if (duplicates?.length) {
       const names = duplicates.map(d => facultyById.get(d.faculty_id)?.name).filter(Boolean);
       return res.status(409).json({
@@ -146,24 +150,27 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
     let resume_url = null;
 
     try {
-      if (req.files?.sop?.[0]) {
-        const file = req.files.sop[0];
-        sop_url = await uploadToStorage(sb, {
-          folder: `sops/${req.user.id}`,
-          buffer: file.buffer,
-          originalName: file.originalname,
-          contentType: file.mimetype,
-        });
-      }
-      if (req.files?.resume?.[0]) {
-        const file = req.files.resume[0];
-        resume_url = await uploadToStorage(sb, {
-          folder: `resumes/${req.user.id}`,
-          buffer: file.buffer,
-          originalName: file.originalname,
-          contentType: file.mimetype,
-        });
-      }
+      const [sopFile, resumeFile] = [req.files?.sop?.[0], req.files?.resume?.[0]];
+      const [uploadedSop, uploadedResume] = await Promise.all([
+        sopFile
+          ? uploadToStorage(sb, {
+              folder: `sops/${req.user.id}`,
+              buffer: sopFile.buffer,
+              originalName: sopFile.originalname,
+              contentType: sopFile.mimetype,
+            })
+          : Promise.resolve(null),
+        resumeFile
+          ? uploadToStorage(sb, {
+              folder: `resumes/${req.user.id}`,
+              buffer: resumeFile.buffer,
+              originalName: resumeFile.originalname,
+              contentType: resumeFile.mimetype,
+            })
+          : Promise.resolve(null),
+      ]);
+      sop_url = uploadedSop;
+      resume_url = uploadedResume;
     } catch (uploadErr) {
       req.logger.error('File upload error', { err: uploadErr.message });
       return res.status(502).json({ error: 'Could not upload your files. Please try again.' });
@@ -188,11 +195,12 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
     const lors = inserted || [];
     const student = { name: req.user.name, usn: req.user.usn, branch: req.user.branch };
 
-    for (const lor of lors) {
+    // Notify all selected faculty in parallel; email delivery is fire-and-forget
+    // so SMTP latency never delays the student's submit response.
+    await Promise.all(lors.map(async (lor) => {
       const faculty = facultyById.get(lor.faculty_id);
-      if (!faculty) continue;
+      if (!faculty) return;
 
-      // In-app notification for each faculty member (never throws)
       await notify(sb, {
         userId: faculty.id,
         title: 'New LOR request',
@@ -201,11 +209,10 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
         lorId: lor.id,
       });
 
-      // Email notification for each faculty member
       if (faculty.email) {
-        emailService.sendLORRequest(faculty.email, faculty.name, student, lor);
+        Promise.resolve(emailService.sendLORRequest(faculty.email, faculty.name, student, lor)).catch(() => {});
       }
-    }
+    }));
 
     res.status(201).json({
       message: `LOR request submitted to ${lors.length} faculty member${lors.length === 1 ? '' : 's'}`,

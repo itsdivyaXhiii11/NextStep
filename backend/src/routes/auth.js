@@ -43,24 +43,32 @@ router.post('/register', [
       return res.status(400).json({ error: profileError.message });
     }
 
-    // Let admins know a faculty account is waiting for approval.
+    // Faculty accounts are approved by the department coordinator (admins have
+    // a read-only statistics view). Notify the matching coordinator and admins.
     if (role === 'faculty') {
-      const { data: admins } = await sb
+      const { data: staff } = await sb
         .from('users')
-        .select('id')
-        .eq('role', 'admin')
+        .select('id, role, department')
+        .in('role', ['coordinator', 'admin'])
         .eq('status', 'active');
 
-      if (admins?.length) {
-        await notifyMany(sb, admins.map(a => a.id), {
+      const recipients = (staff || []).filter(u => (
+        u.role === 'admin'
+        || !u.department
+        || !department
+        || u.department === department
+      ));
+
+      if (recipients.length) {
+        await notifyMany(sb, recipients.map(u => u.id), {
           title: 'New faculty approval pending',
-          message: `${name} has registered as a faculty member and is awaiting approval.`,
+          message: `${name}${department ? ` (${department})` : ''} has registered as a faculty member and is awaiting approval.`,
           type: 'account',
         });
       }
 
       return res.status(201).json({
-        message: 'Registration submitted. Your account will be available after admin approval.',
+        message: 'Registration submitted. Your account will be available after coordinator approval.',
         status: 'pending',
       });
     }
@@ -97,10 +105,10 @@ router.post('/login', [
 
     if (!profile) return res.status(401).json({ error: 'Profile not found' });
     if (profile.status === 'pending') {
-      return res.status(403).json({ error: 'Account is pending admin approval.' });
+      return res.status(403).json({ error: 'Account is pending approval. Contact your department coordinator.' });
     }
     if (profile.status === 'deactivated') {
-      return res.status(403).json({ error: 'Account deactivated. Contact admin.' });
+      return res.status(403).json({ error: 'Account deactivated. Contact your department coordinator.' });
     }
 
     // Update last_login
@@ -138,8 +146,8 @@ router.post('/refresh', async (req, res) => {
       .maybeSingle();
 
     if (!profile) return res.status(401).json({ error: 'Profile not found' });
-    if (profile.status === 'pending') return res.status(403).json({ error: 'Account is pending admin approval.' });
-    if (profile.status === 'deactivated') return res.status(403).json({ error: 'Account deactivated. Contact admin.' });
+    if (profile.status === 'pending') return res.status(403).json({ error: 'Account is pending approval. Contact your department coordinator.' });
+    if (profile.status === 'deactivated') return res.status(403).json({ error: 'Account deactivated. Contact your department coordinator.' });
 
     res.json({ token: data.session.access_token, refreshToken: data.session.refresh_token });
   } catch (err) {

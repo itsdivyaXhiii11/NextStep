@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
+import { batchLabel } from '../constants/academics'
 
 export const OFFER_STATUS = {
   pending: {
@@ -175,7 +176,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
                 <span className="font-medium">{offer.student.name}</span>
               </div>
               <span className="text-xs text-slate-500">{offer.student.usn || '—'}</span>
-              <span className="text-xs text-slate-500">{offer.student.branch || '—'} · Batch {offer.student.batch || '—'}</span>
+              <span className="text-xs text-slate-500">{offer.student.branch || '—'} · Batch {batchLabel(offer.student.batch)}</span>
               {offer.student.email && <span className="text-xs text-slate-400">{offer.student.email}</span>}
             </div>
           )}

@@ -8,6 +8,7 @@ import Layout from '../../components/Layout'
 import LetterEditor from '../../components/LetterEditor'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
+import { batchLabel } from '../../constants/academics'
 
 const NAV = [
   { to: '/faculty',          label: 'Dashboard', icon: LayoutDashboard },
@@ -170,7 +171,7 @@ export default function FacultyRequests() {
                           )}
                         </div>
                         <p className="font-medium text-gray-900 text-sm">{req.student?.name || 'Student'}</p>
-                        <p className="text-xs text-gray-500">{req.student?.usn || '—'} · {req.student?.branch || '—'} · Batch {req.student?.batch || '—'}</p>
+                        <p className="text-xs text-gray-500">{req.student?.usn || '—'} · {req.student?.branch || '—'} · Batch {batchLabel(req.student?.batch)}</p>
                         {req.deadline && (
                           <p className={`text-xs mt-1 ${overdue ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
                             Deadline: {new Date(req.deadline).toLocaleDateString('en-IN')}

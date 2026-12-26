@@ -56,6 +56,7 @@ app.use('/api/analytics', require('./routes/analytics'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/coordinator', require('./routes/coordinator'));
 
 // Health check + keep-alive
 app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date() }));

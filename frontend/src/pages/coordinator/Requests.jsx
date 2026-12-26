@@ -6,7 +6,9 @@ import {
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES } from '../../constants/academics'
+import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
+
+const BATCHES = batchOptions()
 
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
@@ -26,7 +28,7 @@ const STATUS_STYLE = {
 }
 
 export default function CoordRequests() {
-  const [filters, setFilters] = useState({ status: '', branch: '', faculty_id: '', from: '', to: '', search: '' })
+  const [filters, setFilters] = useState({ status: '', branch: '', batch: '', faculty_id: '', from: '', to: '', search: '' })
   const [faculty, setFaculty] = useState([])
   const [page, setPage] = useState(1)
   const [data, setData] = useState({ requests: [], total: 0, page: 1, limit: PAGE_SIZE })
@@ -68,7 +70,7 @@ export default function CoordRequests() {
   }
 
   function clearFilters() {
-    setFilters({ status: '', branch: '', faculty_id: '', from: '', to: '', search: '' })
+    setFilters({ status: '', branch: '', batch: '', faculty_id: '', from: '', to: '', search: '' })
     setPage(1)
   }
 
@@ -90,7 +92,7 @@ export default function CoordRequests() {
               Clear all
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
@@ -110,6 +112,10 @@ export default function CoordRequests() {
             <select className="form-select text-sm py-2" value={filters.branch} onChange={e => setFilter('branch', e.target.value)}>
               <option value="">All branches</option>
               {BRANCHES.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <select className="form-select text-sm py-2" value={filters.batch} onChange={e => setFilter('batch', e.target.value)} aria-label="Filter by batch">
+              <option value="">All batches</option>
+              {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
             </select>
             <select className="form-select text-sm py-2" value={filters.faculty_id} onChange={e => setFilter('faculty_id', e.target.value)}>
               <option value="">All faculty</option>
@@ -156,7 +162,7 @@ export default function CoordRequests() {
                         className={`cursor-pointer transition-colors hover:bg-primary-soft/30 ${selected?.id === r.id ? 'bg-primary-soft/50' : ''}`}>
                         <td className="px-4 py-3">
                           <p className="font-medium text-gray-800">{r.student?.name || '—'}</p>
-                          <p className="text-xs text-gray-400">{r.student?.usn || '—'} · {r.student?.branch || '—'}</p>
+                          <p className="text-xs text-gray-400">{r.student?.usn || '—'} · {r.student?.branch || '—'} · {batchLabel(r.student?.batch)}</p>
                         </td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{r.faculty?.name || '—'}</td>
                         <td className="px-4 py-3">
@@ -234,7 +240,7 @@ export default function CoordRequests() {
                   {[
                     { label: 'USN', value: selected.student?.usn },
                     { label: 'Branch', value: selected.student?.branch },
-                    { label: 'Batch', value: selected.student?.batch },
+                    { label: 'Batch', value: batchLabel(selected.student?.batch) },
                     { label: 'Deadline', value: selected.deadline ? new Date(selected.deadline).toLocaleDateString('en-IN') : null },
                     { label: 'Purpose', value: selected.purpose },
                     { label: 'Institution', value: selected.institution_name },

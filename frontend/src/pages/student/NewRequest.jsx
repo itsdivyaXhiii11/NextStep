@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Briefcase, Upload, X, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, PlusCircle, List, User, Briefcase, Upload, X, ArrowRight, Loader2, Info } from 'lucide-react'
 import Layout from '../../components/Layout'
+import FacultyPicker from '../../components/FacultyPicker'
+import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
@@ -63,7 +65,10 @@ function FileInput({ label, file, setFile, accept = '.pdf,.doc,.docx' }) {
 
 export default function StudentNewRequest() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [faculty, setFaculty] = useState([])
+  const [facultyLoading, setFacultyLoading] = useState(true)
+  const [facultyError, setFacultyError] = useState('')
   const [form, setForm] = useState({
     faculty_id: '', faculty_id_2: '', purpose: '', institution_name: '',
     program_name: '', deadline: '', additional_info: '',
@@ -71,6 +76,7 @@ export default function StudentNewRequest() {
   const [sop, setSop] = useState(null)
   const [resume, setResume] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [slowHint, setSlowHint] = useState(false)
 
   const set = (k, v) => setForm(f => {
     const next = { ...f, [k]: v }
@@ -82,11 +88,25 @@ export default function StudentNewRequest() {
   const selectedCount = [form.faculty_id, form.faculty_id_2].filter(Boolean).length
 
   useEffect(() => {
-    api.get('/profile/faculty').then(r => setFaculty(r.data))
+    let cancelled = false
+    api.get('/profile/faculty')
+      .then(r => { if (!cancelled) setFaculty(Array.isArray(r.data) ? r.data : []) })
+      .catch(() => { if (!cancelled) setFacultyError('Could not load the faculty list. Please refresh and try again.') })
+      .finally(() => { if (!cancelled) setFacultyLoading(false) })
+    return () => { cancelled = true }
   }, [])
+
+  // A Render cold start can take a little while. Let the student know the
+  // request is still moving instead of looking frozen.
+  useEffect(() => {
+    if (!loading) { setSlowHint(false); return undefined }
+    const timer = setTimeout(() => setSlowHint(true), 5000)
+    return () => clearTimeout(timer)
+  }, [loading])
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (loading) return
     if (!form.faculty_id) return toast.error('Please select at least one faculty member')
     if (form.faculty_id_2 && form.faculty_id_2 === form.faculty_id) {
       return toast.error('Please choose two different faculty members')
@@ -102,7 +122,11 @@ export default function StudentNewRequest() {
       toast.success(data.message || 'LOR request submitted successfully')
       navigate('/student/requests')
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to submit request')
+      const message = err.response?.data?.error
+        || (err.code === 'ERR_NETWORK'
+          ? 'Could not reach the server. Check your connection and try again.'
+          : 'Failed to submit request')
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -139,28 +163,37 @@ export default function StudentNewRequest() {
             </div>
 
             <div>
-              <label className="form-label">Faculty 1 <span className="text-rose-400">*</span></label>
-              <select className="form-select" value={form.faculty_id} onChange={e => set('faculty_id', e.target.value)} required>
-                <option value="">Choose first faculty member…</option>
-                {faculty.map(f => (
-                  <option key={f.id} value={f.id}>{f.name} — {f.designation}, {f.department}</option>
-                ))}
-              </select>
+              <FacultyPicker
+                label="Faculty 1"
+                required
+                faculty={faculty}
+                value={form.faculty_id}
+                onChange={v => set('faculty_id', v)}
+                loading={facultyLoading}
+                error={facultyError}
+                studentBranch={user?.branch || ''}
+                placeholder="Search and choose first faculty member…"
+                helperText="Recommended faculty for your branch appear first; search or switch department anytime."
+              />
             </div>
 
             <div>
-              <label className="form-label">Faculty 2 <span className="font-normal text-slate-400">(optional)</span></label>
-              <select
-                className="form-select"
+              <FacultyPicker
+                label="Faculty 2 (optional)"
+                faculty={faculty}
                 value={form.faculty_id_2}
-                onChange={e => set('faculty_id_2', e.target.value)}
-                disabled={!form.faculty_id}>
-                <option value="">{form.faculty_id ? 'No second faculty member' : 'Select faculty 1 first'}</option>
-                {faculty.filter(f => f.id !== form.faculty_id).map(f => (
-                  <option key={f.id} value={f.id}>{f.name} — {f.designation}, {f.department}</option>
-                ))}
-              </select>
-              <p className="text-[11px] text-slate-400 mt-1.5">Leave this blank if you only need one recommendation letter.</p>
+                onChange={v => set('faculty_id_2', v)}
+                onClear={() => set('faculty_id_2', '')}
+                disabled={!form.faculty_id}
+                excludeId={form.faculty_id}
+                loading={facultyLoading}
+                error={facultyError}
+                studentBranch={user?.branch || ''}
+                placeholder={form.faculty_id ? 'Search and choose second faculty member…' : 'Select Faculty 1 first'}
+                helperText={form.faculty_id
+                  ? 'Leave blank if you only need one recommendation letter.'
+                  : 'Choose Faculty 1 first to add a second recommender.'}
+              />
             </div>
           </div>
 
@@ -206,10 +239,17 @@ export default function StudentNewRequest() {
           <FileInput label="Statement of Purpose (SOP)" file={sop} setFile={setSop} />
           <FileInput label="Resume / CV" file={resume} setFile={setResume} />
 
+          {slowHint && (
+            <div className="flex items-start gap-2 rounded-2xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-3 text-xs text-sky-800" role="status" aria-live="polite">
+              <Info size={14} className="mt-0.5 shrink-0 text-sky-600" />
+              <span>Still submitting — the server may be waking up. Your request is on its way; please keep this page open.</span>
+            </div>
+          )}
+
           <div className="pt-2 flex gap-3">
-            <button type="button" onClick={() => navigate('/student')} className="btn-ghost flex-1">Cancel</button>
+            <button type="button" onClick={() => navigate('/student')} disabled={loading} className="btn-ghost flex-1 disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
             <button type="submit" disabled={loading} className="btn-primary flex-1">
-              {loading ? 'Submitting…' : 'Submit Request'}
+              {loading ? <><Loader2 size={15} className="animate-spin" /> Submitting…</> : 'Submit Request'}
             </button>
           </div>
         </form>
