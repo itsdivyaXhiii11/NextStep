@@ -29,6 +29,7 @@ module.exports = function startCron(supabase, logger) {
           faculty:users!lor_requests_faculty_id_fkey(id, name, email)
         `)
         .eq('status', 'pending')
+        .not('purpose', 'in', '(Placement,Internship)')
         .lt('created_at', threeDaysAgo)
         .or(`last_reminder_at.is.null,last_reminder_at.lt.${fortyEightHoursAgo}`);
 

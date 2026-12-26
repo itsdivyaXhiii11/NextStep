@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, List, BarChart2, Users, FileText, Clock, CheckCircle, XCircle, TrendingUp } from 'lucide-react'
+import { LayoutDashboard, List, BarChart2, Users, Briefcase, FileText, Clock, CheckCircle, XCircle, TrendingUp } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
   { to: '/coordinator/requests', label: 'Requests',  icon: List },
+  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
   { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
   { to: '/coordinator/users',    label: 'Users',     icon: Users },
 ]
@@ -30,6 +31,9 @@ export default function CoordDashboard() {
           <p className="text-emerald-100 text-sm mb-1">Overview</p>
           <h2 className="font-display text-2xl font-semibold">GSSS NextStep</h2>
           <p className="text-emerald-100 text-sm mt-1">All departments · Current academic year</p>
+          <Link to="/coordinator/placements" className="inline-flex items-center gap-2 mt-4 bg-white text-emerald-700 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-emerald-50 transition-colors">
+            <Briefcase size={15} /> Open Placement &amp; Internship Cell
+          </Link>
         </div>
 
         {loading ? (

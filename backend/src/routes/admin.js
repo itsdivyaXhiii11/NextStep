@@ -226,7 +226,7 @@ router.get('/stats', authMiddleware, requireRole('admin', 'coordinator'), async 
   const sb = req.supabase;
   const [users, lors] = await Promise.all([
     sb.from('users').select('role, status'),
-    sb.from('lor_requests').select('status, created_at')
+    sb.from('lor_requests').select('status, created_at').not('purpose', 'in', '(Placement,Internship)')
   ]);
 
   const thisMonth = new Date();

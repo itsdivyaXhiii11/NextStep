@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Upload, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, PlusCircle, List, User, Briefcase, Upload, X, ArrowRight } from 'lucide-react'
 import Layout from '../../components/Layout'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
 const NAV = [
-  { to: '/student',          label: 'Dashboard',  icon: LayoutDashboard },
-  { to: '/student/new',      label: 'New Request', icon: PlusCircle },
-  { to: '/student/requests', label: 'My Requests', icon: List },
-  { to: '/student/profile',  label: 'Profile',     icon: User },
+  { to: '/student',            label: 'Dashboard',              icon: LayoutDashboard },
+  { to: '/student/new',        label: 'New Request',            icon: PlusCircle },
+  { to: '/student/requests',   label: 'My Requests',            icon: List },
+  { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
+  { to: '/student/profile',    label: 'Profile',                icon: User },
 ]
 
 const ALLOWED_EXTS = ['pdf', 'doc', 'docx']
@@ -109,8 +110,21 @@ export default function StudentNewRequest() {
 
   return (
     <Layout navItems={NAV} title="New LOR Request">
-      <div className="max-w-xl">
-        <p className="text-sm text-gray-500 mb-6">Fill in the details below. Your selected faculty members will be notified immediately.</p>
+      <div className="max-w-xl space-y-4">
+        <p className="text-sm text-gray-500">Fill in the details below. Your selected faculty members will be notified immediately.</p>
+
+        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <div className="flex items-start gap-2.5">
+            <Briefcase size={16} className="text-emerald-700 mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-emerald-900">Placement or Internship offer?</p>
+              <p className="text-xs text-emerald-700/80 mt-0.5">No faculty LOR is needed. Submit your offer letter directly to the Placement &amp; Internship Cell.</p>
+            </div>
+          </div>
+          <Link to="/student/placements" className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shrink-0">
+            Open section <ArrowRight size={13} />
+          </Link>
+        </div>
 
         <form onSubmit={handleSubmit} className="card p-6 space-y-4">
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-4">
@@ -156,12 +170,11 @@ export default function StudentNewRequest() {
               <option value="">Select purpose…</option>
               <option>Higher Studies Abroad</option>
               <option>Higher Studies in India</option>
-              <option>Job / Placement</option>
-              <option>Internship</option>
               <option>Research Program</option>
-              <option>Scholarship Application</option>
-              <option>Other</option>
+              <option>Research Paper</option>
+              <option>IEEE Program</option>
             </select>
+            <p className="text-[11px] text-slate-400 mt-1.5">Faculty LORs are available for higher studies, research programs, research papers and IEEE programs.</p>
           </div>
 
           <div>

@@ -11,8 +11,8 @@ router.get('/stats', async (req, res) => {
     };
 
     const [letters, approved, students, faculty, coordinators] = await Promise.all([
-      countOf(sb.from('lor_requests').select('id', { count: 'exact', head: true })),
-      countOf(sb.from('lor_requests').select('id', { count: 'exact', head: true }).eq('status', 'approved')),
+      countOf(sb.from('lor_requests').select('id', { count: 'exact', head: true }).not('purpose', 'in', '(Placement,Internship)')),
+      countOf(sb.from('lor_requests').select('id', { count: 'exact', head: true }).eq('status', 'approved').not('purpose', 'in', '(Placement,Internship)')),
       countOf(sb.from('users').select('id', { count: 'exact', head: true }).eq('role', 'student').eq('status', 'active')),
       countOf(sb.from('users').select('id', { count: 'exact', head: true }).eq('role', 'faculty').eq('status', 'active')),
       countOf(sb.from('users').select('id', { count: 'exact', head: true }).eq('role', 'coordinator').eq('status', 'active')),

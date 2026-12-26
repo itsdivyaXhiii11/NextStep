@@ -11,6 +11,7 @@ import ResetPasswordPage  from './pages/ResetPasswordPage'
 import StudentDashboard    from './pages/student/Dashboard'
 import StudentNewRequest   from './pages/student/NewRequest'
 import StudentMyRequests   from './pages/student/MyRequests'
+import StudentPlacements   from './pages/student/Placements'
 import StudentProfile      from './pages/student/Profile'
 
 import FacultyDashboard    from './pages/faculty/Dashboard'
@@ -19,6 +20,7 @@ import FacultyProfile      from './pages/faculty/Profile'
 
 import CoordDashboard  from './pages/coordinator/Dashboard'
 import CoordRequests   from './pages/coordinator/Requests'
+import CoordPlacements from './pages/coordinator/Placements'
 import CoordReports    from './pages/coordinator/Reports'
 import CoordUsers      from './pages/coordinator/Users'
 
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="/student" element={<PrivateRoute roles={['student']}><StudentDashboard /></PrivateRoute>} />
           <Route path="/student/new" element={<PrivateRoute roles={['student']}><StudentNewRequest /></PrivateRoute>} />
           <Route path="/student/requests" element={<PrivateRoute roles={['student']}><StudentMyRequests /></PrivateRoute>} />
+          <Route path="/student/placements" element={<PrivateRoute roles={['student']}><StudentPlacements /></PrivateRoute>} />
           <Route path="/student/profile" element={<PrivateRoute roles={['student']}><StudentProfile /></PrivateRoute>} />
 
           {/* Faculty */}
@@ -68,6 +71,7 @@ export default function App() {
           {/* Coordinator */}
           <Route path="/coordinator" element={<PrivateRoute roles={['coordinator']}><CoordDashboard /></PrivateRoute>} />
           <Route path="/coordinator/requests" element={<PrivateRoute roles={['coordinator']}><CoordRequests /></PrivateRoute>} />
+          <Route path="/coordinator/placements" element={<PrivateRoute roles={['coordinator']}><CoordPlacements /></PrivateRoute>} />
           <Route path="/coordinator/reports" element={<PrivateRoute roles={['coordinator']}><CoordReports /></PrivateRoute>} />
           <Route path="/coordinator/users" element={<PrivateRoute roles={['coordinator']}><CoordUsers /></PrivateRoute>} />
 

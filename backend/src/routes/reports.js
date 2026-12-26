@@ -17,6 +17,7 @@ async function fetchAllForReport(sb) {
     const { data, error } = await sb
       .from('lor_requests')
       .select(select)
+      .not('purpose', 'in', '(Placement,Internship)')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + PAGE_SIZE - 1);

@@ -27,7 +27,7 @@ router.get('/:id/draft', authMiddleware, requireRole('faculty'), async (req, res
       .eq('id', req.params.id)
       .single();
 
-    if (error || !lor) return res.status(404).json({ error: 'LOR request not found' });
+    if (error || !lor || lor.letter_template === 'placement_cell') return res.status(404).json({ error: 'LOR request not found' });
     if (lor.faculty_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only review requests assigned to you' });
     }
@@ -80,7 +80,7 @@ router.patch('/:id/decision', authMiddleware, requireRole('faculty'), async (req
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === 'placement_cell') return res.status(404).json({ error: 'LOR request not found' });
 
     // Only the assigned faculty member may decide, and only once.
     if (existing.faculty_id !== req.user.id) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LayoutDashboard, PlusCircle, List, User } from 'lucide-react'
+import { LayoutDashboard, PlusCircle, List, User, Briefcase } from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/student',          label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/student/new',      label: 'New Request', icon: PlusCircle },
   { to: '/student/requests', label: 'My Requests', icon: List },
+  { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
   { to: '/student/profile',  label: 'Profile',     icon: User },
 ]
 

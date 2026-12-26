@@ -11,6 +11,7 @@ async function fetchAllRequests(sb, select, orderColumn = 'created_at') {
     const { data, error } = await sb
       .from('lor_requests')
       .select(select)
+      .not('purpose', 'in', '(Placement,Internship)')
       .order(orderColumn, { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
@@ -32,6 +33,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         .from('lor_requests')
         .select('id, status, created_at, institution_name, purpose')
         .eq('student_id', req.user.id)
+        .not('purpose', 'in', '(Placement,Internship)')
         .order('created_at', { ascending: false });
       return res.json({
         total: requests?.length || 0,
@@ -48,6 +50,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         .from('lor_requests')
         .select('id, status, created_at, purpose, institution_name, student:users!lor_requests_student_id_fkey(name)')
         .eq('faculty_id', req.user.id)
+        .not('purpose', 'in', '(Placement,Internship)')
         .order('created_at', { ascending: false });
       return res.json({
         total: requests?.length || 0,
@@ -61,7 +64,8 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
     // Coordinator / Admin - full stats
     const { data: allRequests } = await sb
       .from('lor_requests')
-      .select('status, created_at, purpose, institution_name, student:users!lor_requests_student_id_fkey(name, branch)');
+      .select('status, created_at, purpose, institution_name, student:users!lor_requests_student_id_fkey(name, branch)')
+      .not('purpose', 'in', '(Placement,Internship)');
     const { data: userCounts } = await sb.from('users').select('role');
 
     const branchStats = {};

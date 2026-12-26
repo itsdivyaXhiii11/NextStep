@@ -45,7 +45,7 @@ export default function LandingPage() {
     {
       role: 'Student', icon: GraduationCap,
       tone: 'from-primary to-indigo-400', soft: 'bg-indigo-50 text-primary',
-      desc: 'Request LORs, upload your SOP and resume, track approvals and download signed PDFs.',
+      desc: 'Request faculty LORs for higher studies and research, or submit placement and internship offers directly to the placement cell.',
       count: stats ? `${stats.students} active student${stats.students === 1 ? '' : 's'}` : '',
       to: '/register',
     },
@@ -59,7 +59,7 @@ export default function LandingPage() {
     {
       role: 'Coordinator', icon: Users,
       tone: 'from-emerald-600 to-teal-400', soft: 'bg-emerald-50 text-emerald-700',
-      desc: 'See department-wide activity, track outcomes and export reports when you need them.',
+      desc: 'Manage department LORs, run the Placement & Internship Cell and export reports in one place.',
       count: stats ? `${stats.coordinators} coordinator${stats.coordinators === 1 ? '' : 's'}` : '',
       to: '/login',
     },

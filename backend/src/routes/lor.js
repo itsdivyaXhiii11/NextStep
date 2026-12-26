@@ -8,6 +8,15 @@ const { uploadToStorage } = require('../utils/storage');
 const { cleanAdditionalInfo } = require('../services/pdfService');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const PLACEMENT_MARKER = 'placement_cell';
+const PLACEMENT_PURPOSES = ['Placement', 'Internship'];
+const LOR_PURPOSES = [
+  'Higher Studies Abroad',
+  'Higher Studies in India',
+  'Research Program',
+  'Research Paper',
+  'IEEE Program',
+];
 const ALLOWED_EXTS = ['.pdf', '.doc', '.docx'];
 const ALLOWED_MIME = [
   'application/pdf',
@@ -84,6 +93,11 @@ router.post('/', authMiddleware, requireRole('student'), uploadFields, async (re
       return res.status(400).json({ error: 'You can choose up to two faculty members.' });
     }
     if (!cleanPurpose) return res.status(400).json({ error: 'Purpose is required.' });
+    if (!LOR_PURPOSES.includes(cleanPurpose)) {
+      return res.status(400).json({
+        error: 'Faculty LOR requests are only for higher studies abroad/in India, research programs, research papers and IEEE programs. For placements and internships, use the Placements & Internships section.',
+      });
+    }
     if (deadline && Number.isNaN(Date.parse(deadline))) {
       return res.status(400).json({ error: 'Invalid deadline date.' });
     }
@@ -215,6 +229,7 @@ router.get('/', authMiddleware, async (req, res) => {
   try {
     let query = sb.from('lor_requests')
       .select(LOR_SELECT, { count: 'exact' })
+      .not('purpose', 'in', `(${PLACEMENT_PURPOSES.join(',')})`)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -265,7 +280,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to view this request' });
   }
@@ -279,11 +294,11 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
   try {
     const { data: existing, error: fetchError } = await sb
       .from('lor_requests')
-      .select('id, student_id, faculty_id, purpose, institution_name, status')
+      .select('id, student_id, faculty_id, purpose, institution_name, status, letter_template')
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only withdraw your own requests' });
     }
@@ -306,7 +321,7 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
       `)
       .single();
 
-    if (error || !updated) {
+    if (error || !updated || updated.letter_template === PLACEMENT_MARKER) {
       return res.status(409).json({ error: 'This request could not be withdrawn because it is no longer pending' });
     }
 
@@ -343,11 +358,11 @@ router.patch('/:id/request-changes', authMiddleware, requireRole('student'), asy
   try {
     const { data: existing, error: fetchError } = await sb
       .from('lor_requests')
-      .select('id, student_id, faculty_id, additional_info, status')
+      .select('id, student_id, faculty_id, additional_info, status, letter_template')
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only request changes to your own requests' });
     }
@@ -427,11 +442,11 @@ router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req,
   try {
     const { data: existing, error: fetchError } = await sb
       .from('lor_requests')
-      .select('id, student_id, status')
+      .select('id, student_id, status, letter_template')
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only update your own requests' });
     }
@@ -465,11 +480,11 @@ router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req,
 // Download PDF (same access rules as viewing a single request)
 router.get('/:id/download', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')
-    .select('id, student_id, faculty_id, pdf_url, status')
+    .select('id, student_id, faculty_id, pdf_url, status, letter_template')
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to download this PDF' });
   }
@@ -482,14 +497,14 @@ router.get('/:id/download', authMiddleware, async (req, res) => {
 router.get('/:id/pdf', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')
     .select(`
-      id, student_id, faculty_id, pdf_url, status,
+      id, student_id, faculty_id, pdf_url, status, letter_template,
       student:users!lor_requests_student_id_fkey(name, usn),
       faculty:users!lor_requests_faculty_id_fkey(name)
     `)
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to download this PDF' });
   }

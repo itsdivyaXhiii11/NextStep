@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  LayoutDashboard, PlusCircle, List, User, Download, Filter,
+  LayoutDashboard, PlusCircle, List, User, Briefcase, Download, Filter,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
   Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2,
 } from 'lucide-react'
@@ -13,6 +13,7 @@ const NAV = [
   { to: '/student',          label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/student/new',      label: 'New Request', icon: PlusCircle },
   { to: '/student/requests', label: 'My Requests', icon: List },
+  { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
   { to: '/student/profile',  label: 'Profile',     icon: User },
 ]
 

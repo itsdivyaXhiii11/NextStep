@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, FileText, Clock, CheckCircle, XCircle, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, PlusCircle, List, User, Briefcase, FileText, Clock, CheckCircle, XCircle, ArrowRight } from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/student',          label: 'Dashboard',   icon: LayoutDashboard },
   { to: '/student/new',      label: 'New Request',  icon: PlusCircle },
   { to: '/student/requests', label: 'My Requests',  icon: List },
+  { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
   { to: '/student/profile',  label: 'Profile',      icon: User },
 ]
 
@@ -37,9 +38,14 @@ export default function StudentDashboard() {
           <p className="text-primary-soft/70 text-sm mb-1">Good day,</p>
           <h2 className="font-display text-2xl font-semibold">{user?.name}</h2>
           <p className="text-primary-soft/80 text-sm mt-1">{user?.usn} · {user?.branch} · Batch {user?.batch}</p>
-          <Link to="/student/new" className="inline-flex items-center gap-2 mt-4 bg-white text-primary text-sm font-medium px-4 py-2 rounded-xl hover:bg-primary-soft transition-colors">
-            <PlusCircle size={15} /> New LOR Request
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 mt-4">
+            <Link to="/student/new" className="inline-flex items-center gap-2 bg-white text-primary text-sm font-medium px-4 py-2 rounded-xl hover:bg-primary-soft transition-colors">
+              <PlusCircle size={15} /> New LOR Request
+            </Link>
+            <Link to="/student/placements" className="inline-flex items-center gap-2 bg-white/15 border border-white/25 text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-white/20 transition-colors">
+              <Briefcase size={15} /> Placement / Internship
+            </Link>
+          </div>
         </div>
 
         {/* Stat cards */}

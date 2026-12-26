@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  LayoutDashboard, List, BarChart2, Users, Search, Filter,
+  LayoutDashboard, List, BarChart2, Users, Briefcase, Search, Filter,
   ChevronLeft, ChevronRight, ExternalLink, X, FileText,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
@@ -11,6 +11,7 @@ import { BRANCHES } from '../../constants/academics'
 const NAV = [
   { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
   { to: '/coordinator/requests', label: 'Requests',  icon: List },
+  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
   { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
   { to: '/coordinator/users',    label: 'Users',     icon: Users },
 ]
