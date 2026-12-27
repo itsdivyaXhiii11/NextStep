@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
-import { batchLabel, batchOptions } from '../constants/academics'
+import { batchLabel } from '../constants/academics'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_ROWS = 1000
@@ -78,8 +78,13 @@ function parseDelimited(text, delimiter) {
 function parseBatchPreview(value) {
   const text = String(value ?? '').trim()
   if (!text) return null
-  const range = text.match(/(\d{4})\s*[-–/]\s*(\d{4})/)
-  if (range) return Number(range[2])
+  const range = text.match(/^(\d{4})\s*[-–/]\s*(\d{4})$/)
+  if (range) {
+    const start = Number(range[1])
+    const end = Number(range[2])
+    const valid = start >= 2000 && start <= 2100 && end > start && end <= 2100
+    return valid ? end : null
+  }
   const year = Number(text)
   return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null
 }
@@ -143,8 +148,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
   const [result, setResult] = useState(null)
   const [showHelp, setShowHelp] = useState(false)
 
-  const batchChoices = useMemo(() => batchOptions(), [])
-
+  const parsedBatch = useMemo(() => parseBatchPreview(batch), [batch])
   const parsed = useMemo(() => parseDataset(rawText), [rawText])
   const rowErrors = useMemo(() => {
     if (!parsed.rows.length) return []
@@ -167,7 +171,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
   }, [parsed.rows, batch, branch, branches])
 
   const tooMany = parsed.rows.length > MAX_ROWS
-  const canSubmit = Boolean(batch) && parsed.rows.length > 0 && !parsed.error && !tooMany
+  const canSubmit = Boolean(parsedBatch) && parsed.rows.length > 0 && !parsed.error && !tooMany
     && rowErrors.length === 0 && password.trim().length >= 8 && !saving
 
   function handleFile(e) {
@@ -194,7 +198,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
   }
 
   function downloadTemplate() {
-    const sampleBatch = batch ? batchLabel(batch) : '2024-2028'
+    const sampleBatch = parsedBatch ? batchLabel(parsedBatch) : '2024-2028'
     const sampleBranch = branch || branches[0] || 'CSE'
     const sampleYear = String(new Date().getFullYear()).slice(-2)
     downloadCsv(`nextstep-students-template-${sampleBatch}.csv`, [
@@ -215,10 +219,10 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
         usn: row.usn || '',
         phone: row.phone || '',
         branch: row.branch || branch || '',
-        batch: row.batch || batch,
+        batch: row.batch || batch.trim(),
       }))
       const { data } = await api.post('/coordinator/users/bulk', {
-        batch: Number(batch),
+        batch: batch.trim(),
         branch: branch || undefined,
         password: password.trim(),
         rows,
@@ -377,18 +381,21 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
               <div className="grid sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="form-label" htmlFor="bulk-batch">Batch to import <span className="text-rose-400">*</span></label>
-                  <select
+                  <input
                     id="bulk-batch"
-                    className="form-select text-sm"
+                    type="text"
+                    className={`form-input text-sm${batch.trim() && !parsedBatch ? ' !border-rose-300' : ''}`}
                     value={batch}
                     onChange={e => setBatch(e.target.value)}
-                  >
-                    <option value="">Select batch</option>
-                    {batchChoices.map(year => (
-                      <option key={year} value={year}>{batchLabel(year)}</option>
-                    ))}
-                  </select>
-                  <p className="text-[11px] text-slate-400 mt-1.5">Applied to rows without a batch column.</p>
+                    placeholder="e.g. 2024-2028"
+                    autoComplete="off"
+                    aria-invalid={batch.trim() && !parsedBatch ? 'true' : undefined}
+                  />
+                  <p className={`text-[11px] mt-1.5 ${batch.trim() && !parsedBatch ? 'text-rose-600' : 'text-slate-400'}`}>
+                    {batch.trim() && !parsedBatch
+                      ? 'Enter the batch as from-to years, for example 2024-2028.'
+                      : 'Type the batch range, for example 2024-2028. Applied to rows without a batch column.'}
+                  </p>
                 </div>
                 <div>
                   <label className="form-label" htmlFor="bulk-branch">Default branch</label>

@@ -291,7 +291,7 @@ router.post('/users/bulk', authMiddleware, requireRole('coordinator'), async (re
   }
 
   const defaultBatch = parseBatchFlexible(req.body?.batch);
-  if (!defaultBatch) return res.status(400).json({ error: 'Choose the batch you are importing.' });
+  if (!defaultBatch) return res.status(400).json({ error: 'Enter a valid batch (for example 2024-2028).' });
 
   const defaultBranch = normalizeBranch(req.body?.branch, scope.branches);
   if (defaultBranch && !scope.branches.includes(defaultBranch)) {
