@@ -72,7 +72,7 @@ export default function Layout({ children, navItems, title }) {
       if (user?.role === 'coordinator') return '/coordinator/placements'
       return ROLE_HOME[user?.role] || '/'
     }
-    if (n.lor_id && (user?.role === 'student' || user?.role === 'faculty')) {
+    if (n.lor_id && (user?.role === 'student' || user?.role === 'faculty' || user?.role === 'coordinator')) {
       return `/${user.role}/requests?id=${n.lor_id}`
     }
     return ROLE_HOME[user?.role] || '/'

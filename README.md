@@ -24,6 +24,8 @@ Faculty LOR requests cover Higher Studies Abroad, Higher Studies in India, Resea
 - Download approved letters in one click as PDFs in the official GSSS college-template format, with a filename that identifies the student and faculty member.
 - Request changes to an approved letter with a note; the request returns to the faculty member for editing and re-approval, after which a fresh PDF is generated.
 - Withdraw pending requests and update placement or higher-studies outcomes after approval.
+- After downloading an approved LOR, submit the stamped hard-copy PDF; after admission, upload a college ID card or admission proof PDF. Both notify the faculty member and placement coordinator.
+- Change the account password from Profile → Change Password (for dummy passwords issued by coordinators).
 - Submit placement and internship offers with an offer letter PDF in the separate Placements & Internships section (no faculty LOR required), track verification status, preview/download the PDF and withdraw pending offers.
 
 ### Faculty
@@ -31,6 +33,7 @@ Faculty LOR requests cover Higher Studies Abroad, Higher Studies in India, Resea
 - Draft letters from Higher Studies, Job / Internship and General templates.
 - Edit the letter body, reset to the selected template, preview, approve or reject with remarks.
 - See student change-request notes and edit the existing letter before re-approving.
+- View stamped hard-copy and admission-proof documents submitted by students, and upload them on the student's behalf when needed.
 - Automatic PDF generation in the official GSSS college template and student notification on approval.
 
 ### Coordinator and Admin
@@ -39,6 +42,8 @@ Faculty LOR requests cover Higher Studies Abroad, Higher Studies in India, Resea
 - Placement & Internship Cell: all offers in one centered view with clickable total/type/status counts, company-wise breakdowns, student search/filter, PDF preview/download and verify/needs-attention actions.
 - CSV report export with request, decision and outcome columns.
 - User management, account approval queue and live system health status.
+- Department coordinators manage students and faculty batch-wise (e.g. 2024-2028), including one-click bulk student import/update from CSV or pasted Excel rows with a dummy password and downloadable credentials.
+- Coordinators can view post-approval LOR documents and upload them on behalf of a student.
 
 ### Platform
 - Role-based access control using Supabase Auth and JWT validation.

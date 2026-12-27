@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard, List, User, ExternalLink, ChevronDown, ChevronUp,
   Search, ChevronLeft, ChevronRight, FileText, AlertTriangle, PenLine,
+  Stamp, ShieldCheck, Upload,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
 import LetterEditor from '../../components/LetterEditor'
+import DocumentUploadModal from '../../components/DocumentUploadModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import { batchLabel } from '../../constants/academics'
@@ -63,6 +65,7 @@ export default function FacultyRequests() {
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState(null)
   const [editingId, setEditingId] = useState(null)
+  const [docModal, setDocModal] = useState(null)
   const linkedId = searchParams.get('id') // set by notification and email links
 
   useEffect(() => {
@@ -109,6 +112,13 @@ export default function FacultyRequests() {
   function handleDecisionDone(reqId, updatedLor, decision) {
     setRequests(prev => prev.map(r => r.id === reqId ? { ...r, ...(updatedLor || {}), status: updatedLor?.status || decision } : r))
     setEditingId(null)
+  }
+
+  function handleDocumentsUpdated(requestId, documents) {
+    if (!requestId || !documents) return
+    setRequests(prev => prev.map(r => (
+      r.id === requestId ? { ...r, documents: { ...(r.documents || {}), ...documents } } : r
+    )))
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -242,6 +252,61 @@ export default function FacultyRequests() {
                           </div>
                         )}
 
+                        {req.status === 'approved' && (
+                          <div className="bg-white rounded-xl p-3 border border-slate-100 space-y-3">
+                            <div>
+                              <p className="text-xs font-semibold text-slate-700">Post-approval documents</p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                Stamped hard copy and admission proof submitted by the student. If the student cannot upload, you can upload on their behalf.
+                              </p>
+                            </div>
+                            <div className="grid sm:grid-cols-2 gap-2.5">
+                              {[
+                                { kind: 'hard_copy', label: 'Stamped LOR hard copy', icon: Stamp },
+                                { kind: 'admission_doc', label: 'Admission proof / College ID', icon: ShieldCheck },
+                              ].map(({ kind, label, icon: Icon }) => {
+                                const doc = req.documents?.[kind]
+                                return (
+                                  <div key={kind} className={`rounded-xl border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+                                    <div className="flex items-center gap-2">
+                                      <Icon size={14} className={doc ? 'text-emerald-600' : 'text-slate-400'} />
+                                      <p className="text-xs font-semibold text-slate-700">{label}</p>
+                                    </div>
+                                    {doc ? (
+                                      <>
+                                        <p className="text-[11px] text-emerald-700 mt-1 break-words">
+                                          {doc.document_type}{doc.college_name ? ` · ${doc.college_name}` : ''}
+                                        </p>
+                                        <p className="text-[11px] text-slate-400 mt-0.5">
+                                          {new Date(doc.uploaded_at).toLocaleDateString('en-IN')}
+                                          {doc.uploaded_by_role !== 'student' && doc.uploaded_by_name ? ` · uploaded by ${doc.uploaded_by_name}` : ' · uploaded by student'}
+                                        </p>
+                                      </>
+                                    ) : (
+                                      <p className="text-[11px] text-slate-400 mt-1">Not submitted yet</p>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                      {doc?.file_url && (
+                                        <a href={doc.file_url} target="_blank" rel="noreferrer"
+                                          className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium">
+                                          <ExternalLink size={10} /> View file
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setDocModal({ request: req, kind })}
+                                        className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
+                                      >
+                                        <Upload size={10} /> {doc ? 'Replace' : 'Upload on behalf'}
+                                      </button>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
+
                         {req.status === 'pending' && editingId !== req.id && (
                           <button
                             type="button"
@@ -286,6 +351,16 @@ export default function FacultyRequests() {
           </div>
         )}
       </div>
+
+      {docModal && (
+        <DocumentUploadModal
+          request={docModal.request}
+          initialKind={docModal.kind}
+          onBehalf
+          onClose={() => setDocModal(null)}
+          onUploaded={data => handleDocumentsUpdated(docModal.request.id, data.documents)}
+        />
+      )}
     </Layout>
   )
 }

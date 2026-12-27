@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, List, BarChart2, Users, Briefcase, Search, Plus, Pencil, Trash2,
   X, Loader2, UserPlus, GraduationCap, Building2, AlertCircle, ShieldCheck,
-  Laptop, Phone, Mail, CalendarDays, RefreshCw,
+  Laptop, Phone, Mail, CalendarDays, RefreshCw, UploadCloud,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
+import BulkImportModal from '../../components/BulkImportModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import { batchLabel, batchOptions } from '../../constants/academics'
@@ -118,6 +119,7 @@ export default function CoordUsers() {
   const [batchFilter, setBatchFilter] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
@@ -285,6 +287,13 @@ export default function CoordUsers() {
     }
   }
 
+  async function handleBulkImported(result, { refresh = false } = {}) {
+    if (!refresh) return
+    await fetchUsers('student', { silent: true })
+    if (result?.batch) setBatchFilter(String(result.batch))
+    setTab('student')
+  }
+
   function openDelete(user) {
     setDeleteTarget(user)
     setDeleteError('')
@@ -350,6 +359,17 @@ export default function CoordUsers() {
               <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               Refresh
             </button>
+            {isStudent && (
+              <button
+                type="button"
+                onClick={() => setBulkOpen(true)}
+                disabled={!canManage}
+                className="btn-ghost text-sm !px-3.5 !py-2.5 disabled:opacity-50"
+                title={canManage ? 'Import or update a whole batch from CSV' : 'Department scope is required to import students'}
+              >
+                <UploadCloud size={15} /> Bulk import
+              </button>
+            )}
             <button
               type="button"
               onClick={openCreate}
@@ -814,6 +834,15 @@ export default function CoordUsers() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {/* Bulk import students */}
+      {bulkOpen && (
+        <BulkImportModal
+          scope={scope}
+          onClose={() => setBulkOpen(false)}
+          onImported={handleBulkImported}
+        />
       )}
 
       {/* Delete confirmation */}

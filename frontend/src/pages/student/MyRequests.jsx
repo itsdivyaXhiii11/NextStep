@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard, PlusCircle, List, User, Briefcase, Download, Filter,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
-  Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2,
+  Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2, Stamp, ShieldCheck, Upload,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
+import DocumentUploadModal from '../../components/DocumentUploadModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
@@ -18,6 +19,16 @@ const NAV = [
 ]
 
 const PAGE_SIZE = 10
+const DOWNLOADED_KEY = 'nextstep-downloaded-lors'
+
+function readDownloadedIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DOWNLOADED_KEY) || '{}')
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
 
 const STATUS_COLOR = {
   pending:   'badge-pending',
@@ -66,6 +77,22 @@ function StatusTimeline({ request }) {
       done: Boolean(request.pdf_url),
       color: 'text-emerald-600 bg-emerald-50',
     })
+    if (request.documents?.hard_copy) {
+      steps.push({
+        label: 'Stamped hard copy submitted',
+        date: request.documents.hard_copy.uploaded_at,
+        done: true,
+        color: 'text-emerald-600 bg-emerald-50',
+      })
+    }
+    if (request.documents?.admission_doc) {
+      steps.push({
+        label: 'Admission proof submitted',
+        date: request.documents.admission_doc.uploaded_at,
+        done: true,
+        color: 'text-emerald-600 bg-emerald-50',
+      })
+    }
   }
 
   return (
@@ -237,6 +264,67 @@ function ChangeRequestModal({ request, onClose, onSaved }) {
   )
 }
 
+function DocumentStatusCard({ request, kind, onUpload }) {
+  const doc = request.documents?.[kind]
+  const isHard = kind === 'hard_copy'
+  const Icon = isHard ? Stamp : ShieldCheck
+  return (
+    <div className={`rounded-2xl border px-3.5 py-3 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${doc ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-500 border border-slate-200'}`}>
+            <Icon size={15} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-800">
+              {isHard ? 'Stamped LOR hard copy' : 'Admission proof / College ID'}
+            </p>
+            {doc ? (
+              <>
+                <p className="text-[11px] text-emerald-700 mt-0.5 break-words">
+                  {doc.document_type}{doc.college_name ? ` · ${doc.college_name}` : ''}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Submitted {formatDate(doc.uploaded_at)}
+                  {doc.uploaded_by_role && doc.uploaded_by_role !== 'student' && doc.uploaded_by_name
+                    ? ` by ${doc.uploaded_by_name} (${doc.uploaded_by_role})`
+                    : ''}
+                </p>
+              </>
+            ) : (
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {isHard
+                  ? 'Download the LOR PDF, get it printed and stamped by faculty, then upload the PDF here.'
+                  : 'Upload your college ID card or admission document after joining.'}
+              </p>
+            )}
+          </div>
+        </div>
+        {doc && <CheckCircle size={15} className="text-emerald-600 shrink-0 mt-1" />}
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {doc?.file_url && (
+          <a
+            href={doc.file_url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg font-medium"
+          >
+            <ExternalLink size={11} /> View file
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={() => onUpload(request, kind)}
+          className="text-xs inline-flex items-center gap-1.5 font-semibold px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors"
+        >
+          <Upload size={12} /> {doc ? 'Replace file' : isHard ? 'Upload stamped copy' : 'Upload admission proof'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function StudentMyRequests() {
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
@@ -248,6 +336,8 @@ export default function StudentMyRequests() {
   const [downloadingId, setDownloadingId] = useState(null)
   const [outcomeRequest, setOutcomeRequest] = useState(null)
   const [changeRequest, setChangeRequest] = useState(null)
+  const [docModal, setDocModal] = useState(null)
+  const [downloadedIds, setDownloadedIds] = useState(readDownloadedIds)
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedId = searchParams.get('id') // set by notification and email links
 
@@ -296,11 +386,23 @@ export default function StudentMyRequests() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
+
+      // Unlock the stamped hard-copy upload option once the PDF is downloaded.
+      const next = { ...readDownloadedIds(), [req.id]: true }
+      try { localStorage.setItem(DOWNLOADED_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+      setDownloadedIds(next)
     } catch (err) {
       toast.error(err.response?.data?.error || 'Could not download PDF')
     } finally {
       setDownloadingId(null)
     }
+  }
+
+  function handleDocumentsUpdated(requestId, documents) {
+    if (!requestId || !documents) return
+    setRequests(prev => prev.map(r => (
+      r.id === requestId ? { ...r, documents: { ...(r.documents || {}), ...documents } } : r
+    )))
   }
 
   async function withdrawRequest(req) {
@@ -387,6 +489,20 @@ export default function StudentMyRequests() {
                       <p className="font-medium text-gray-900 text-sm truncate">{req.institution_name || req.purpose}</p>
                       {req.program_name && <p className="text-xs text-gray-500 mt-0.5">{req.program_name}</p>}
                       {req.faculty && <p className="text-xs text-gray-400 mt-1">Faculty: {req.faculty.name}</p>}
+                      {(req.documents?.hard_copy || req.documents?.admission_doc) && (
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {req.documents?.hard_copy && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              <Stamp size={10} /> Hard copy submitted
+                            </span>
+                          )}
+                          {req.documents?.admission_doc && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              <ShieldCheck size={10} /> Admission proof submitted
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {req.faculty_remarks && (
                         <p className="text-xs text-gray-500 mt-1.5 bg-gray-50 rounded-lg px-2.5 py-1.5 italic">"{req.faculty_remarks}"</p>
                       )}
@@ -400,6 +516,12 @@ export default function StudentMyRequests() {
                             ? <Loader2 size={13} className="animate-spin" />
                             : <Download size={13} />}
                           {downloadingId === req.id ? 'Downloading…' : 'Download PDF'}
+                        </button>
+                      )}
+                      {req.status === 'approved' && downloadedIds[req.id] && !req.documents?.hard_copy && (
+                        <button type="button" onClick={() => setDocModal({ request: req, kind: 'hard_copy' })}
+                          className="flex items-center gap-1.5 text-xs bg-emerald-600 text-white px-3 py-2 rounded-xl hover:bg-emerald-700 transition-colors font-semibold">
+                          <Stamp size={13} /> Upload stamped copy
                         </button>
                       )}
                       <button type="button" onClick={() => setExpanded(isOpen ? null : req.id)}
@@ -530,6 +652,30 @@ export default function StudentMyRequests() {
                           )}
                         </div>
                       </div>
+
+                      {req.status === 'approved' && (
+                        <div className="border-t border-gray-100 pt-3 space-y-3">
+                          <div>
+                            <p className="text-xs font-medium text-gray-700">Post-approval documents</p>
+                            <p className="text-[11px] text-gray-400 mt-0.5 leading-relaxed">
+                              Download the LOR PDF, get it printed and stamped by your faculty member, then upload the stamped copy here.
+                              After admission, upload your college ID card or admission document. Your faculty member and the placement coordinator are notified for both.
+                            </p>
+                          </div>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <DocumentStatusCard
+                              request={req}
+                              kind="hard_copy"
+                              onUpload={(request, k) => setDocModal({ request, kind: k })}
+                            />
+                            <DocumentStatusCard
+                              request={req}
+                              kind="admission_doc"
+                              onUpload={(request, k) => setDocModal({ request, kind: k })}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -570,6 +716,15 @@ export default function StudentMyRequests() {
           request={changeRequest}
           onClose={() => setChangeRequest(null)}
           onSaved={handleChangeSaved}
+        />
+      )}
+
+      {docModal && (
+        <DocumentUploadModal
+          request={docModal.request}
+          initialKind={docModal.kind}
+          onClose={() => setDocModal(null)}
+          onUploaded={data => handleDocumentsUpdated(docModal.request.id, data.documents)}
         />
       )}
     </Layout>

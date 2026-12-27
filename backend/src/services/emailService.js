@@ -164,6 +164,23 @@ async function sendLORChangeRequest(facultyEmail, facultyName, student, lor, not
   return send(facultyEmail, `Change requested for ${student?.name || 'a student'}'s LOR`, layout('LOR Change Requested', body));
 }
 
+// Post-approval document submitted (stamped LOR hard copy / admission proof).
+async function sendDocumentUploaded(toEmail, toName, { title, message, lor, document, role }) {
+  if (!toEmail) return;
+  const student = lor?.student || {};
+  const linkRole = role === 'student' ? 'student' : role === 'faculty' ? 'faculty' : 'coordinator';
+  const body = `
+    <p>Dear ${escapeHtml(toName || 'there')},</p>
+    <p>${escapeHtml(message || title || 'A document was submitted.')}</p>
+    <table style="width:100%;border-collapse:collapse;margin:14px 0;">
+      <tr><td style="padding:6px 0;color:#6b7280;width:130px;">Student</td><td style="padding:6px 0;"><b>${escapeHtml(student?.name || '—')}</b>${student?.usn ? ` (${escapeHtml(student.usn)})` : ''}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">Document</td><td style="padding:6px 0;">${escapeHtml(document?.document_type || 'Document')}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">LOR purpose</td><td style="padding:6px 0;">${escapeHtml(lor?.institution_name || lor?.purpose || '—')}</td></tr>
+    </table>
+    ${button(requestPath(linkRole, lor), 'Open in NextStep')}`;
+  return send(toEmail, title || 'LOR document submitted', layout('LOR Document Submitted', body));
+}
+
 // Account approval / rejection (used by Member 1's admin approval endpoints).
 async function sendAccountApproved(email, name) {
   if (!email) return;
@@ -205,6 +222,7 @@ module.exports = {
   sendLORWithdrawn: safe(sendLORWithdrawn),
   sendLORReminder: safe(sendLORReminder),
   sendLORChangeRequest: safe(sendLORChangeRequest),
+  sendDocumentUploaded: safe(sendDocumentUploaded),
   sendAccountApproved: safe(sendAccountApproved),
   sendAccountRejected: safe(sendAccountRejected),
   sendAccountDecision: safe(sendAccountDecision),

@@ -6,6 +6,11 @@ const emailService = require('../services/emailService');
 const { notify } = require('../services/notificationService');
 const { uploadToStorage } = require('../utils/storage');
 const { cleanAdditionalInfo } = require('../services/pdfService');
+const {
+  fetchDocumentsForLors,
+  emptyDocuments,
+  isDocumentTemplate,
+} = require('../services/lorDocumentService');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const PLACEMENT_MARKER = 'placement_cell';
@@ -273,7 +278,20 @@ router.get('/', authMiddleware, async (req, res) => {
     const { data, error, count } = await query;
     if (error) return res.status(400).json({ error: error.message });
 
-    res.json({ requests: data, total: count, page, limit });
+    // Attach post-approval documents (stamped hard copy + admission proof).
+    let requests = data || [];
+    try {
+      const docsMap = await fetchDocumentsForLors(sb, requests);
+      requests = requests.map(r => ({
+        ...r,
+        documents: docsMap.get(r.id) || emptyDocuments(),
+      }));
+    } catch (docErr) {
+      req.logger.error('Document attach error', { err: docErr.message });
+      requests = requests.map(r => ({ ...r, documents: emptyDocuments() }));
+    }
+
+    res.json({ requests, total: count, page, limit });
   } catch (err) {
     req.logger.error('LOR list error', { err: err.message });
     res.status(500).json({ error: 'Failed to fetch LOR requests' });
@@ -287,11 +305,20 @@ router.get('/:id', authMiddleware, async (req, res) => {
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER || isDocumentTemplate(data.letter_template)) {
+    return res.status(404).json({ error: 'LOR request not found' });
+  }
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to view this request' });
   }
-  res.json(data);
+  let documents = emptyDocuments();
+  try {
+    const docsMap = await fetchDocumentsForLors(req.supabase, [data]);
+    documents = docsMap.get(data.id) || emptyDocuments();
+  } catch (docErr) {
+    req.logger.error('Document attach error', { err: docErr.message });
+  }
+  res.json({ ...data, documents });
 });
 
 // Student: withdraw own pending request
@@ -305,7 +332,7 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER || isDocumentTemplate(existing.letter_template)) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only withdraw your own requests' });
     }
@@ -328,7 +355,7 @@ router.patch('/:id/withdraw', authMiddleware, requireRole('student'), async (req
       `)
       .single();
 
-    if (error || !updated || updated.letter_template === PLACEMENT_MARKER) {
+    if (error || !updated || updated.letter_template === PLACEMENT_MARKER || isDocumentTemplate(updated.letter_template)) {
       return res.status(409).json({ error: 'This request could not be withdrawn because it is no longer pending' });
     }
 
@@ -369,7 +396,7 @@ router.patch('/:id/request-changes', authMiddleware, requireRole('student'), asy
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER || isDocumentTemplate(existing.letter_template)) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only request changes to your own requests' });
     }
@@ -453,7 +480,7 @@ router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req,
       .eq('id', req.params.id)
       .single();
 
-    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+    if (fetchError || !existing || existing.letter_template === PLACEMENT_MARKER || isDocumentTemplate(existing.letter_template)) return res.status(404).json({ error: 'LOR request not found' });
     if (existing.student_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only update your own requests' });
     }
@@ -491,7 +518,9 @@ router.get('/:id/download', authMiddleware, async (req, res) => {
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER || isDocumentTemplate(data.letter_template)) {
+    return res.status(404).json({ error: 'LOR request not found' });
+  }
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to download this PDF' });
   }
@@ -511,7 +540,9 @@ router.get('/:id/pdf', authMiddleware, async (req, res) => {
     .eq('id', req.params.id)
     .single();
 
-  if (error || !data || data.letter_template === PLACEMENT_MARKER) return res.status(404).json({ error: 'LOR request not found' });
+  if (error || !data || data.letter_template === PLACEMENT_MARKER || isDocumentTemplate(data.letter_template)) {
+    return res.status(404).json({ error: 'LOR request not found' });
+  }
   if (!canAccessRequest(req.user, data)) {
     return res.status(403).json({ error: 'You do not have permission to download this PDF' });
   }

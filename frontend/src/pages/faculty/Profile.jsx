@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LayoutDashboard, List, User } from 'lucide-react'
 import Layout from '../../components/Layout'
+import ChangePasswordCard from '../../components/ChangePasswordCard'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
@@ -83,6 +84,8 @@ export default function FacultyProfile() {
             </button>
           </form>
         </div>
+
+        <ChangePasswordCard />
       </div>
     </Layout>
   )

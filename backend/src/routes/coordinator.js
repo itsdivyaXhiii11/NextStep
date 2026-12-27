@@ -233,6 +233,277 @@ router.post('/users', authMiddleware, requireRole('coordinator'), async (req, re
   }
 });
 
+// Bulk import / update students for a batch in one go.
+// Creates auth + profile for new students with a shared dummy password (which
+// they can change from Profile or Forgot Password) and updates existing
+// students matched by email or USN.
+const BULK_MAX_ROWS = 1000;
+const DEFAULT_BULK_PASSWORD = 'NextStep@123';
+const BULK_CONCURRENCY = 5;
+
+function parseBatchFlexible(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  const range = text.match(/(\d{4})\s*[-–/]\s*(\d{4})/);
+  if (range) return parseBatch(range[2]);
+  return parseBatch(text);
+}
+
+function normalizeBranch(value, allowed) {
+  const text = cleanText(value, 40);
+  if (!text) return '';
+  const match = allowed.find(b => b.toLowerCase() === text.toLowerCase());
+  return match || text;
+}
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function run() {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await worker(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+  return results;
+}
+
+function chunkArray(items, size = 100) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+router.post('/users/bulk', authMiddleware, requireRole('coordinator'), async (req, res) => {
+  const sb = req.supabase;
+  const scope = buildScope(req.user);
+  if (!requireDepartment(scope, res)) return;
+  if (!scope.branches.length) {
+    return res.status(403).json({ error: `Student management is not mapped for the ${scope.department} department.` });
+  }
+
+  const rawRows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (!rawRows.length) return res.status(400).json({ error: 'Add at least one student row.' });
+  if (rawRows.length > BULK_MAX_ROWS) {
+    return res.status(400).json({ error: `A single import can contain at most ${BULK_MAX_ROWS} students.` });
+  }
+
+  const defaultBatch = parseBatchFlexible(req.body?.batch);
+  if (!defaultBatch) return res.status(400).json({ error: 'Choose the batch you are importing.' });
+
+  const defaultBranch = normalizeBranch(req.body?.branch, scope.branches);
+  if (defaultBranch && !scope.branches.includes(defaultBranch)) {
+    return res.status(403).json({ error: `You can only import students in ${scope.branches.join(', ')}.` });
+  }
+
+  const rawPassword = String(req.body?.password || '');
+  const dummyPassword = rawPassword.trim() || DEFAULT_BULK_PASSWORD;
+  if (dummyPassword.length < 8) {
+    return res.status(400).json({ error: 'Dummy password must be at least 8 characters.' });
+  }
+
+  // Validate + normalise rows before touching auth.
+  const seenEmails = new Map();
+  const seenUsns = new Map();
+  const prepared = rawRows.map((raw, index) => {
+    const rowNumber = index + 1;
+    const name = cleanText(raw?.name, 150);
+    const email = normalizeEmail(raw?.email);
+    const usn = cleanText(raw?.usn, 40).toUpperCase() || null;
+    const phone = cleanText(raw?.phone, 30) || null;
+    const branch = normalizeBranch(raw?.branch, scope.branches)
+      || defaultBranch
+      || (scope.branches.length === 1 ? scope.branches[0] : '');
+    const batchRaw = raw?.batch;
+    const batch = batchRaw !== undefined && batchRaw !== null && String(batchRaw).trim() !== ''
+      ? parseBatchFlexible(batchRaw)
+      : defaultBatch;
+
+    const base = { rowNumber, name, email, usn, phone, branch, batch };
+
+    if (!name) return { ...base, error: 'Name is required.' };
+    if (!EMAIL_RE.test(email)) return { ...base, error: 'Please enter a valid email address.' };
+    if (!scope.branches.includes(branch)) {
+      return { ...base, error: `Branch must be one of ${scope.branches.join(', ')}.` };
+    }
+    if (!batch) return { ...base, error: 'Batch is invalid.' };
+
+    if (seenEmails.has(email)) {
+      return { ...base, error: `Duplicate email in file (also on row ${seenEmails.get(email)}).` };
+    }
+    seenEmails.set(email, rowNumber);
+    if (usn) {
+      if (seenUsns.has(usn)) {
+        return { ...base, error: `Duplicate USN in file (also on row ${seenUsns.get(usn)}).` };
+      }
+      seenUsns.set(usn, rowNumber);
+    }
+    return base;
+  });
+
+  try {
+    // Look up existing accounts by email and USN in chunks.
+    const emails = [...new Set(prepared.filter(r => !r.error).map(r => r.email))];
+    const usns = [...new Set(prepared.filter(r => !r.error && r.usn).map(r => r.usn))];
+    const selectCols = 'id, name, email, role, status, usn, branch, batch, phone, designation, department';
+
+    const [emailLookups, usnLookups] = await Promise.all([
+      Promise.all(chunkArray(emails).map(chunk => sb.from('users').select(selectCols).in('email', chunk))),
+      Promise.all(chunkArray(usns).map(chunk => sb.from('users').select(selectCols).in('usn', chunk))),
+    ]);
+
+    const byEmail = new Map();
+    const byUsn = new Map();
+    for (const result of [...emailLookups, ...usnLookups]) {
+      if (result.error) throw result.error;
+      for (const user of result.data || []) {
+        if (user.email) byEmail.set(normalizeEmail(user.email), user);
+        if (user.usn) byUsn.set(String(user.usn).toUpperCase(), user);
+      }
+    }
+
+    const credentials = [];
+
+    const outcomes = await mapWithConcurrency(prepared, BULK_CONCURRENCY, async (row) => {
+      const base = {
+        row: row.rowNumber,
+        name: row.name,
+        email: row.email,
+        usn: row.usn,
+        phone: row.phone,
+        branch: row.branch,
+        batch: row.batch,
+      };
+      if (row.error) return { ...base, status: 'failed', error: row.error };
+
+      const emailMatch = byEmail.get(row.email) || null;
+      const usnMatch = row.usn ? byUsn.get(row.usn) || null : null;
+
+      if (emailMatch && usnMatch && emailMatch.id !== usnMatch.id) {
+        return { ...base, status: 'failed', error: 'Email and USN belong to two different existing accounts.' };
+      }
+
+      const existing = emailMatch || usnMatch || null;
+
+      if (existing) {
+        if (existing.role !== 'student') {
+          return { ...base, status: 'failed', error: `This ${row.usn && usnMatch && !emailMatch ? 'USN' : 'email'} belongs to a ${existing.role} account.` };
+        }
+        if (existing.branch && !scope.branches.includes(existing.branch)) {
+          return { ...base, status: 'failed', error: `Existing student is outside your department (${existing.branch}).` };
+        }
+
+        const updates = {
+          name: row.name,
+          branch: row.branch,
+          batch: row.batch,
+          updated_at: new Date().toISOString(),
+        };
+        if (row.usn) updates.usn = row.usn;
+        if (row.phone) updates.phone = row.phone;
+
+        const emailChanged = normalizeEmail(existing.email) !== row.email;
+        if (emailChanged) {
+          const { error: authEmailError } = await sb.auth.admin.updateUserById(existing.id, {
+            email: row.email,
+            email_confirm: true,
+          });
+          if (authEmailError) {
+            return { ...base, status: 'failed', error: authEmailError.message || 'Could not update the student email.' };
+          }
+          updates.email = row.email;
+        }
+
+        const { data: updated, error: updateError } = await sb
+          .from('users')
+          .update(updates)
+          .eq('id', existing.id)
+          .select(selectCols)
+          .single();
+
+        if (updateError) {
+          if (emailChanged) {
+            await sb.auth.admin.updateUserById(existing.id, { email: existing.email, email_confirm: true }).catch(() => {});
+          }
+          return { ...base, status: 'failed', error: updateError.message || 'Could not update the student profile.' };
+        }
+
+        byEmail.set(row.email, updated);
+        if (row.usn) byUsn.set(row.usn, updated);
+        return { ...base, status: 'updated', user_id: updated.id, email: updated.email };
+      }
+
+      // New student: create auth user with the dummy password, then profile.
+      const { data: authData, error: authError } = await sb.auth.admin.createUser({
+        email: row.email,
+        password: dummyPassword,
+        email_confirm: true,
+      });
+      if (authError || !authData?.user) {
+        return { ...base, status: 'failed', error: authError?.message || 'Could not create the login account.' };
+      }
+
+      const { data: created, error: profileError } = await sb
+        .from('users')
+        .insert({
+          id: authData.user.id,
+          name: row.name,
+          email: row.email,
+          role: 'student',
+          status: 'active',
+          usn: row.usn,
+          branch: row.branch,
+          batch: row.batch,
+          phone: row.phone,
+          designation: null,
+          department: null,
+        })
+        .select(selectCols)
+        .single();
+
+      if (profileError) {
+        await sb.auth.admin.deleteUser(authData.user.id).catch(() => {});
+        return { ...base, status: 'failed', error: profileError.message || 'Could not create the student profile.' };
+      }
+
+      byEmail.set(row.email, created);
+      if (row.usn) byUsn.set(row.usn, created);
+      credentials.push({
+        name: row.name,
+        email: row.email,
+        usn: row.usn || '',
+        phone: row.phone || '',
+        branch: row.branch,
+        batch: row.batch,
+        password: dummyPassword,
+      });
+      return { ...base, status: 'created', user_id: created.id };
+    });
+
+    const createdCount = outcomes.filter(o => o.status === 'created').length;
+    const updatedCount = outcomes.filter(o => o.status === 'updated').length;
+    const failedCount = outcomes.filter(o => o.status === 'failed').length;
+
+    res.json({
+      message: `Batch import complete: ${createdCount} created, ${updatedCount} updated${failedCount ? `, ${failedCount} failed` : ''}.`,
+      summary: {
+        total: outcomes.length,
+        created: createdCount,
+        updated: updatedCount,
+        failed: failedCount,
+      },
+      results: outcomes,
+      credentials,
+      batch: defaultBatch,
+    });
+  } catch (err) {
+    req.logger.error('Coordinator bulk import error', { err: err.message });
+    res.status(500).json({ error: 'Bulk import failed. Please try again.' });
+  }
+});
+
 // Update a student or faculty member within the coordinator's scope.
 router.patch('/users/:id', authMiddleware, requireRole('coordinator'), async (req, res) => {
   const sb = req.supabase;

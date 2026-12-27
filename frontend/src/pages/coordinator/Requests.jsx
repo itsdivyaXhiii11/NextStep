@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard, List, BarChart2, Users, Briefcase, Search, Filter,
-  ChevronLeft, ChevronRight, ExternalLink, X, FileText,
+  ChevronLeft, ChevronRight, ExternalLink, X, FileText, Stamp, ShieldCheck, Upload,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
+import DocumentUploadModal from '../../components/DocumentUploadModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
@@ -34,12 +36,44 @@ export default function CoordRequests() {
   const [data, setData] = useState({ requests: [], total: 0, page: 1, limit: PAGE_SIZE })
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
+  const [docModal, setDocModal] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get('id') // set by notification and email links
 
   useEffect(() => {
     api.get('/profile/faculty')
       .then(r => setFaculty(Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!linkedId) return
+    let cancelled = false
+    api.get(`/lor/${linkedId}`)
+      .then(r => { if (!cancelled) setSelected(r.data.lor || r.data) })
+      .catch(() => { if (!cancelled) toast.error('Could not open the linked request') })
+    return () => { cancelled = true }
+  }, [linkedId])
+
+  function closeSelected() {
+    setSelected(null)
+    if (linkedId) setSearchParams({}, { replace: true })
+  }
+
+  function handleDocumentsUpdated(requestId, documents) {
+    if (!requestId || !documents) return
+    setData(prev => ({
+      ...prev,
+      requests: (prev.requests || []).map(r => (
+        r.id === requestId ? { ...r, documents: { ...(r.documents || {}), ...documents } } : r
+      )),
+    }))
+    setSelected(prev => (
+      prev && prev.id === requestId
+        ? { ...prev, documents: { ...(prev.documents || {}), ...documents } }
+        : prev
+    ))
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -223,7 +257,7 @@ export default function CoordRequests() {
                       {selected.student?.name || 'Student'}
                     </h3>
                   </div>
-                  <button type="button" onClick={() => setSelected(null)}
+                  <button type="button" onClick={closeSelected}
                     className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
                     <X size={15} />
                   </button>
@@ -300,11 +334,74 @@ export default function CoordRequests() {
                     </a>
                   )}
                 </div>
+
+                {selected.status === 'approved' && (
+                  <div className="border-t border-gray-100 pt-3 space-y-2.5">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-700">Post-approval documents</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Stamped LOR hard copy and admission proof. Upload on behalf of the student if they cannot.
+                      </p>
+                    </div>
+                    {[
+                      { kind: 'hard_copy', label: 'Stamped LOR hard copy', icon: Stamp },
+                      { kind: 'admission_doc', label: 'Admission proof / College ID', icon: ShieldCheck },
+                    ].map(({ kind, label, icon: Icon }) => {
+                      const doc = selected.documents?.[kind]
+                      return (
+                        <div key={kind} className={`rounded-xl border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+                          <div className="flex items-center gap-2">
+                            <Icon size={14} className={doc ? 'text-emerald-600' : 'text-slate-400'} />
+                            <p className="text-xs font-semibold text-slate-700">{label}</p>
+                          </div>
+                          {doc ? (
+                            <>
+                              <p className="text-[11px] text-emerald-700 mt-1 break-words">
+                                {doc.document_type}{doc.college_name ? ` · ${doc.college_name}` : ''}
+                              </p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                {new Date(doc.uploaded_at).toLocaleDateString('en-IN')}
+                                {doc.uploaded_by_role !== 'student' && doc.uploaded_by_name ? ` · uploaded by ${doc.uploaded_by_name}` : ' · uploaded by student'}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-slate-400 mt-1">Not submitted yet</p>
+                          )}
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {doc?.file_url && (
+                              <a href={doc.file_url} target="_blank" rel="noreferrer"
+                                className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium">
+                                <ExternalLink size={10} /> View file
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDocModal({ request: selected, kind })}
+                              className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
+                            >
+                              <Upload size={10} /> {doc ? 'Replace' : 'Upload on behalf'}
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {docModal && (
+        <DocumentUploadModal
+          request={docModal.request}
+          initialKind={docModal.kind}
+          onBehalf
+          onClose={() => setDocModal(null)}
+          onUploaded={data => handleDocumentsUpdated(docModal.request.id, data.documents)}
+        />
+      )}
     </Layout>
   )
 }
