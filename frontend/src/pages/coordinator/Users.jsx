@@ -9,14 +9,7 @@ import BulkImportModal from '../../components/BulkImportModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import { batchLabel, batchOptions } from '../../constants/academics'
-
-const NAV = [
-  { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/coordinator/requests', label: 'Requests',  icon: List },
-  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
-  { to: '/coordinator/users',    label: 'Users',     icon: Users },
-]
+import { COORDINATOR_NAV } from '../../constants/coordinatorNav'
 
 const STATUS_STYLE = {
   active: 'badge-approved',
@@ -331,7 +324,7 @@ export default function CoordUsers() {
     : CREATE_STATUSES
 
   return (
-    <Layout navItems={NAV} title="Users">
+    <Layout navItems={COORDINATOR_NAV} title="Users">
       <div className="space-y-4">
 
         {/* Scope header */}

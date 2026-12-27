@@ -1,24 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  LayoutDashboard, List, BarChart2, Users, Briefcase, Search, Filter,
-  ChevronLeft, ChevronRight, ExternalLink, X, FileText, Stamp, ShieldCheck, Upload,
+  Search, Filter, ChevronLeft, ChevronRight, ExternalLink, X, FileText,
+  Stamp, ShieldCheck, Upload, Eye, Download, Loader2,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
 import DocumentUploadModal from '../../components/DocumentUploadModal'
+import DocumentPreviewModal from '../../components/DocumentPreviewModal'
+import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
-
-const BATCHES = batchOptions()
-
-const NAV = [
-  { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/coordinator/requests', label: 'Requests',  icon: List },
-  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
-  { to: '/coordinator/users',    label: 'Users',     icon: Users },
-]
+import { COORDINATOR_NAV } from '../../constants/coordinatorNav'
+import { batchLabel, managedBranches } from '../../constants/academics'
+import { downloadSubmittedDocument } from '../../utils/documents'
 
 const PAGE_SIZE = 10
 
@@ -30,15 +24,24 @@ const STATUS_STYLE = {
 }
 
 export default function CoordRequests() {
+  const { user } = useAuth()
   const [filters, setFilters] = useState({ status: '', branch: '', batch: '', faculty_id: '', from: '', to: '', search: '' })
   const [faculty, setFaculty] = useState([])
   const [page, setPage] = useState(1)
-  const [data, setData] = useState({ requests: [], total: 0, page: 1, limit: PAGE_SIZE })
+  const [data, setData] = useState({ requests: [], total: 0, page: 1, limit: PAGE_SIZE, batches: [], scope: null })
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
   const [docModal, setDocModal] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [downloadingKey, setDownloadingKey] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedId = searchParams.get('id') // set by notification and email links
+
+  const scopeBranches = data.scope?.branches || managedBranches(user?.department || user?.branch || '')
+  const department = data.scope?.department || user?.department || user?.branch || ''
+  const deptFaculty = faculty.filter(f => !department || f.department === department)
+  const facultyChoices = deptFaculty.length ? deptFaculty : faculty
+  const batches = data.batches || []
 
   useEffect(() => {
     api.get('/profile/faculty')
@@ -65,14 +68,39 @@ export default function CoordRequests() {
     setData(prev => ({
       ...prev,
       requests: (prev.requests || []).map(r => (
-        r.id === requestId ? { ...r, documents: { ...(r.documents || {}), ...documents } } : r
+        r.id === requestId ? { ...r, documents: { ...(r.documents || {}), ...(documents || {}) } } : r
       )),
     }))
     setSelected(prev => (
       prev && prev.id === requestId
-        ? { ...prev, documents: { ...(prev.documents || {}), ...documents } }
+        ? { ...prev, documents: { ...(prev.documents || {}), ...(documents || {}) } }
         : prev
     ))
+  }
+
+  // After a coordinator/faculty uploads on behalf of a student, update the
+  // record and immediately open the in-portal preview (with download option).
+  function handleUploaded(uploadData) {
+    if (!docModal) return
+    const { request, kind } = docModal
+    const merged = {
+      ...request,
+      documents: { ...(request.documents || {}), ...(uploadData?.documents || {}) },
+    }
+    handleDocumentsUpdated(request.id, uploadData?.documents)
+    setSelected(prev => (prev && prev.id === request.id ? merged : prev))
+    setDocModal(null)
+    setPreview({ request: merged, kind })
+  }
+
+  async function handleDownload(request, kind) {
+    const key = `${request.id}:${kind}`
+    setDownloadingKey(key)
+    try {
+      await downloadSubmittedDocument(request, kind)
+    } finally {
+      setDownloadingKey('')
+    }
   }
 
   useEffect(() => {
@@ -113,7 +141,7 @@ export default function CoordRequests() {
   const toRow = Math.min(page * PAGE_SIZE, data.total || 0)
 
   return (
-    <Layout navItems={NAV} title="All LOR Requests">
+    <Layout navItems={COORDINATOR_NAV} title="All LOR Requests">
       <div className="space-y-4">
 
         {/* Filters */}
@@ -143,17 +171,17 @@ export default function CoordRequests() {
               <option value="rejected">Rejected</option>
               <option value="withdrawn">Withdrawn</option>
             </select>
-            <select className="form-select text-sm py-2" value={filters.branch} onChange={e => setFilter('branch', e.target.value)}>
-              <option value="">All branches</option>
-              {BRANCHES.map(b => <option key={b} value={b}>{b}</option>)}
+            <select className="form-select text-sm py-2" value={filters.branch} onChange={e => setFilter('branch', e.target.value)} aria-label="Filter by branch">
+              <option value="">{scopeBranches.length === 1 ? `${scopeBranches[0]} (my department)` : 'All branches in my department'}</option>
+              {scopeBranches.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
             <select className="form-select text-sm py-2" value={filters.batch} onChange={e => setFilter('batch', e.target.value)} aria-label="Filter by batch">
               <option value="">All batches</option>
-              {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
+              {batches.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
             </select>
-            <select className="form-select text-sm py-2" value={filters.faculty_id} onChange={e => setFilter('faculty_id', e.target.value)}>
+            <select className="form-select text-sm py-2" value={filters.faculty_id} onChange={e => setFilter('faculty_id', e.target.value)} aria-label="Filter by faculty">
               <option value="">All faculty</option>
-              {faculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+              {facultyChoices.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
             <div>
               <label className="text-[11px] text-gray-400 block mb-1">From</label>
@@ -369,17 +397,32 @@ export default function CoordRequests() {
                           )}
                           <div className="flex flex-wrap gap-2 mt-2">
                             {doc?.file_url && (
-                              <a href={doc.file_url} target="_blank" rel="noreferrer"
-                                className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium">
-                                <ExternalLink size={10} /> View file
-                              </a>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview({ request: selected, kind })}
+                                  className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium hover:bg-emerald-100 transition-colors"
+                                >
+                                  <Eye size={10} /> Preview
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownload(selected, kind)}
+                                  disabled={downloadingKey === `${selected.id}:${kind}`}
+                                  className="text-[11px] inline-flex items-center gap-1 text-slate-700 bg-white border border-slate-200 px-2 py-1 rounded-lg font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
+                                >
+                                  {downloadingKey === `${selected.id}:${kind}`
+                                    ? <Loader2 size={10} className="animate-spin" />
+                                    : <Download size={10} />} Download
+                                </button>
+                              </>
                             )}
                             <button
                               type="button"
                               onClick={() => setDocModal({ request: selected, kind })}
                               className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
                             >
-                              <Upload size={10} /> {doc ? 'Replace' : 'Upload on behalf'}
+                              <Upload size={10} /> {doc ? 'Replace on behalf' : 'Upload on behalf'}
                             </button>
                           </div>
                         </div>
@@ -399,7 +442,15 @@ export default function CoordRequests() {
           initialKind={docModal.kind}
           onBehalf
           onClose={() => setDocModal(null)}
-          onUploaded={data => handleDocumentsUpdated(docModal.request.id, data.documents)}
+          onUploaded={handleUploaded}
+        />
+      )}
+
+      {preview && (
+        <DocumentPreviewModal
+          request={preview.request}
+          kind={preview.kind}
+          onClose={() => setPreview(null)}
         />
       )}
     </Layout>

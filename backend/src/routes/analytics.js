@@ -1,5 +1,10 @@
 const router = require('express').Router();
 const { authMiddleware, requireRole } = require('../middleware/auth');
+const {
+  buildScope,
+  coordinatorScopeError,
+} = require('../utils/scope');
+const { BRANCHES } = require('../constants/academics');
 
 const PAGE_SIZE = 1000;
 
@@ -61,15 +66,31 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
       });
     }
 
-    // Coordinator / Admin - full stats
-    const { data: allRequests } = await sb
-      .from('lor_requests')
-      .select('status, created_at, purpose, institution_name, student:users!lor_requests_student_id_fkey(name, branch)')
-      .not('purpose', 'in', '(Placement,Internship)');
-    const { data: userCounts } = await sb.from('users').select('role');
+    // Coordinator / Admin stats. Coordinator totals are strictly limited to
+    // students in their department's mapped branch(es).
+    const scope = buildScope(req.user);
+    if (!scope.isAdmin) {
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+    }
+    const allRequests = await fetchAllRequests(
+      sb,
+      'status, created_at, purpose, institution_name, student:users!lor_requests_student_id_fkey(name, branch, batch)'
+    );
+    const scopedRequests = scope.isAdmin
+      ? allRequests
+      : allRequests.filter(r => scope.branches.includes(r.student?.branch));
+    const { data: allUsers } = await sb.from('users').select('role, branch, department');
+    const scopedUsers = scope.isAdmin
+      ? (allUsers || [])
+      : (allUsers || []).filter(u => {
+        if (u.role === 'student') return scope.branches.includes(u.branch);
+        if (u.role === 'faculty') return u.department === scope.department;
+        return false;
+      });
 
     const branchStats = {};
-    allRequests?.forEach(r => {
+    scopedRequests.forEach(r => {
       const branch = r.student?.branch || 'Unknown';
       if (!branchStats[branch]) branchStats[branch] = { total: 0, approved: 0 };
       branchStats[branch].total++;
@@ -77,15 +98,20 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
     });
 
     res.json({
-      total: allRequests?.length || 0,
-      pending: allRequests?.filter(r => r.status === 'pending').length || 0,
-      approved: allRequests?.filter(r => r.status === 'approved').length || 0,
-      rejected: allRequests?.filter(r => r.status === 'rejected').length || 0,
-      withdrawn: allRequests?.filter(r => r.status === 'withdrawn').length || 0,
-      students: userCounts?.filter(u => u.role === 'student').length || 0,
-      faculty: userCounts?.filter(u => u.role === 'faculty').length || 0,
+      total: scopedRequests.length,
+      pending: scopedRequests.filter(r => r.status === 'pending').length,
+      approved: scopedRequests.filter(r => r.status === 'approved').length,
+      rejected: scopedRequests.filter(r => r.status === 'rejected').length,
+      withdrawn: scopedRequests.filter(r => r.status === 'withdrawn').length,
+      students: scopedUsers.filter(u => u.role === 'student').length,
+      faculty: scopedUsers.filter(u => u.role === 'faculty').length,
       branchStats,
-      recentRequests: allRequests?.slice(0, 10) || []
+      recentRequests: scopedRequests.slice(0, 10),
+      scope: {
+        department: scope.department,
+        branches: scope.isAdmin ? BRANCHES : scope.branches,
+        isAdmin: scope.isAdmin,
+      },
     });
   } catch (err) {
     req.logger.error('Analytics error', { err: err.message });
@@ -100,6 +126,11 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
   const { status, branch, batch, faculty_id, from, to, search, page = 1, limit = 10 } = req.query;
 
   try {
+    const scope = buildScope(req.user);
+    if (!scope.isAdmin) {
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+    }
     const select = `
       *,
       student:users!lor_requests_student_id_fkey(name, email, usn, branch, batch),
@@ -107,6 +138,11 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
     `;
 
     let rows = await fetchAllRequests(sb, select);
+    if (!scope.isAdmin) rows = rows.filter(r => scope.branches.includes(r.student?.branch));
+
+    const availableBatches = [...new Set(
+      rows.map(r => Number(r.student?.batch)).filter(y => Number.isInteger(y) && y > 0)
+    )].sort((a, b) => b - a);
 
     if (status) rows = rows.filter(r => r.status === status);
     if (branch) rows = rows.filter(r => r.student?.branch === branch);
@@ -138,6 +174,12 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
       total,
       page: pageNum,
       limit: pageSize,
+      batches: availableBatches,
+      scope: {
+        department: scope.department,
+        branches: scope.isAdmin ? BRANCHES : scope.branches,
+        isAdmin: scope.isAdmin,
+      },
     });
   } catch (err) {
     req.logger.error('Coordinator requests error', { err: err.message });
@@ -149,12 +191,42 @@ router.get('/requests', authMiddleware, requireRole('coordinator', 'admin'), asy
 // Supabase Storage object because the live schema has no alumni table.
 router.get('/higher-education', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
   try {
+    const scope = buildScope(req.user);
+    if (!scope.isAdmin) {
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+    }
     const { data, error } = await req.supabase.storage
       .from('nextstep-data')
       .download('higher-education/2023-24.json');
     if (error) throw error;
-    const records = JSON.parse(await data.text());
-    res.json({ batch: '2023-24', count: records.length, records });
+    let records = JSON.parse(await data.text());
+
+    // The source file has no branch column, so match each record to a student
+    // in the coordinator's department before returning it.
+    if (!scope.isAdmin) {
+      const students = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data: page, error: pageError } = await req.supabase
+          .from('users')
+          .select('name, usn, branch, batch')
+          .eq('role', 'student')
+          .in('branch', scope.branches)
+          .range(from, from + PAGE_SIZE - 1);
+        if (pageError) throw pageError;
+        students.push(...(page || []));
+        if (!page || page.length < PAGE_SIZE) break;
+      }
+      const byUsn = new Set(students.map(s => String(s.usn || '').trim().toLowerCase()).filter(Boolean));
+      const byName = new Set(students.map(s => String(s.name || '').trim().toLowerCase()).filter(Boolean));
+      records = (records || []).filter(r => {
+        const usn = String(r.usn || '').trim().toLowerCase();
+        const name = String(r.name || '').trim().toLowerCase();
+        return (usn && byUsn.has(usn)) || (!usn && name && byName.has(name));
+      });
+    }
+
+    res.json({ batch: '2023-24', batchYear: 2024, count: records.length, records });
   } catch (err) {
     req.logger.error('Higher education data error', { err: err.message });
     res.status(500).json({ error: 'Higher education data unavailable' });

@@ -6,7 +6,7 @@ const router = require('express').Router();
 const { authMiddleware, requireRole } = require('../middleware/auth');
 
 // Get all users (read-only directory, paginated)
-router.get('/users', authMiddleware, requireRole('admin', 'coordinator'), async (req, res) => {
+router.get('/users', authMiddleware, requireRole('admin'), async (req, res) => {
   const { role, status } = req.query;
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 30));
@@ -25,7 +25,7 @@ router.get('/users', authMiddleware, requireRole('admin', 'coordinator'), async 
 });
 
 // System statistics (read-only). Admin uses this for full system statistics.
-router.get('/stats', authMiddleware, requireRole('admin', 'coordinator'), async (req, res) => {
+router.get('/stats', authMiddleware, requireRole('admin'), async (req, res) => {
   const sb = req.supabase;
   const [usersResult, lorsResult, placementsResult] = await Promise.all([
     sb.from('users').select('role, status, branch, batch, department'),

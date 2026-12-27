@@ -10,6 +10,7 @@ const { authMiddleware, requireRole } = require('../middleware/auth');
 const { notifyMany } = require('../services/notificationService');
 const emailService = require('../services/emailService');
 const { uploadToStorage } = require('../utils/storage');
+const { buildScope, coordinatorCanAccessStudent } = require('../utils/scope');
 const {
   DOC_PURPOSE,
   ADMISSION_DOC_TYPES,
@@ -50,7 +51,8 @@ function canAccessLor(user, lor) {
   if (!user || !lor) return false;
   if (user.role === 'student') return lor.student_id === user.id;
   if (user.role === 'faculty') return lor.faculty_id === user.id;
-  if (user.role === 'coordinator' || user.role === 'admin') return true;
+  if (user.role === 'admin') return true;
+  if (user.role === 'coordinator') return coordinatorCanAccessStudent(user, lor.student);
   return false;
 }
 
@@ -71,13 +73,15 @@ async function loadLor(sb, id) {
   return data;
 }
 
-async function getActiveRecipients(sb) {
+async function getActiveRecipients(sb, branch) {
   const { data } = await sb
     .from('users')
-    .select('id, name, email, role')
-    .in('role', ['coordinator', 'admin'])
+    .select('id, name, email, role, department, branch')
+    .eq('role', 'coordinator')
     .eq('status', 'active');
-  return (data || []).filter(u => u.role === 'coordinator');
+  if (!branch) return data || [];
+  // Notify only the coordinator(s) whose department maps to the student's branch.
+  return (data || []).filter(u => buildScope(u).branches.includes(branch));
 }
 
 function roleLabel(role) {
@@ -126,7 +130,16 @@ async function saveDocument({ sb, req, lor, kind, uploader, isOnBehalf }) {
       contentType: file.mimetype || 'application/octet-stream',
     });
   } catch (uploadErr) {
-    req.logger.error('Post-approval document upload error', { err: uploadErr.message });
+    req.logger.error('Post-approval document upload error', {
+      err: uploadErr.message,
+      statusCode: uploadErr.statusCode || null,
+      kind,
+      size: file?.size || null,
+      filename: file?.originalname || null,
+    });
+    if (/maximum allowed size|payload too large|too large|exceeded/i.test(uploadErr.message || '')) {
+      return { error: 'This file is larger than the 5 MB upload limit. Please compress the PDF and try again.', status: 413 };
+    }
     return { error: 'Could not upload the document. Please try again.', status: 502 };
   }
 
@@ -195,7 +208,7 @@ async function saveDocument({ sb, req, lor, kind, uploader, isOnBehalf }) {
     ? `${actor}'s ${label} (${target}) was uploaded${onBehalfNote}.`
     : `${actor} submitted the ${label} (${target}).`;
 
-  const coordinators = await getActiveRecipients(sb);
+  const coordinators = await getActiveRecipients(sb, student.branch);
   const faculty = lor.faculty || (lor.faculty_id ? { id: lor.faculty_id } : null);
   const studentRecipient = lor.student_id
     ? { id: lor.student_id, name: student.name, email: student.email, role: 'student' }
@@ -251,6 +264,57 @@ router.get('/:id/documents', authMiddleware, async (req, res) => {
   }
 });
 
+function safeFilePart(value, fallback) {
+  return String(value || '')
+    .replace(/[^\w\s.-]+/g, ' ')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || fallback;
+}
+
+// Authenticated proxy for previewing (?download=1 to download) a submitted
+// document. Used by the in-portal preview modal so every viewer (student,
+// faculty, scoped coordinator) gets a consistent, correctly named PDF.
+router.get('/:id/documents/:kind/file', authMiddleware, async (req, res) => {
+  const sb = req.supabase;
+  try {
+    const kind = cleanText(req.params.kind, 30);
+    if (!['hard_copy', 'admission_doc'].includes(kind)) {
+      return res.status(404).json({ error: 'Document not found' });
+    }
+    const lor = await loadLor(sb, req.params.id);
+    if (!lor) return res.status(404).json({ error: 'LOR request not found' });
+    if (!canAccessLor(req.user, lor)) {
+      return res.status(403).json({ error: 'You do not have permission to view this document' });
+    }
+    const map = await fetchDocumentsForLors(sb, [lor]);
+    const doc = map.get(lor.id)?.[kind];
+    if (!doc?.file_url) return res.status(404).json({ error: 'Document is not submitted yet' });
+
+    const upstream = await fetch(doc.file_url);
+    if (!upstream.ok) throw new Error(`Storage returned ${upstream.status}`);
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+
+    const student = lor.student || {};
+    const label = kind === 'hard_copy' ? 'Stamped-LOR' : safeFilePart(doc.document_type, 'Admission-Document');
+    const safeName = [
+      label,
+      safeFilePart(student.name, 'Student'),
+      safeFilePart(student.usn, ''),
+    ].filter(Boolean).join('-');
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}.pdf"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.send(buffer);
+  } catch (err) {
+    req.logger.error('Document file proxy error', { err: err.message, kind: req.params.kind });
+    res.status(502).json({ error: 'Could not load the document. Please try again.' });
+  }
+});
+
 // Student: upload stamped hard copy or admission proof for an approved LOR.
 router.post('/:id/documents', authMiddleware, requireRole('student'), uploadDocument, async (req, res) => {
   const sb = req.supabase;
@@ -303,6 +367,9 @@ router.post('/:id/documents/on-behalf', authMiddleware, requireRole('faculty', '
 
     if (req.user.role === 'faculty' && lor.faculty_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only upload documents for requests assigned to you' });
+    }
+    if (req.user.role === 'coordinator' && !canAccessLor(req.user, lor)) {
+      return res.status(403).json({ error: 'You can only upload documents for students in your department.' });
     }
     if (lor.status !== 'approved') {
       return res.status(400).json({ error: 'Documents can be uploaded only after the LOR is approved.' });

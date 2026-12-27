@@ -1,5 +1,7 @@
 const router = require('express').Router();
 const { authMiddleware, requireRole } = require('../middleware/auth');
+const { buildScope, coordinatorScopeError } = require('../utils/scope');
+const { BRANCHES } = require('../constants/academics');
 
 const PAGE_SIZE = 1000;
 
@@ -34,7 +36,18 @@ router.get('/export', authMiddleware, requireRole('coordinator', 'admin'), async
   const { branch, batch, status, from, to } = req.query;
 
   try {
+    const scope = buildScope(req.user);
+    if (!scope.isAdmin) {
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+    }
+
     let rows = await fetchAllForReport(sb);
+    if (!scope.isAdmin) rows = rows.filter(r => scope.branches.includes(r.student?.branch));
+
+    const availableBatches = [...new Set(
+      rows.map(r => Number(r.student?.batch)).filter(y => Number.isInteger(y) && y > 0)
+    )].sort((a, b) => b - a);
 
     if (status) rows = rows.filter(r => r.status === status);
     if (branch) rows = rows.filter(r => r.student?.branch === branch);
@@ -49,7 +62,16 @@ router.get('/export', authMiddleware, requireRole('coordinator', 'admin'), async
       rows = rows.filter(r => new Date(r.created_at) <= toDate);
     }
 
-    res.json({ count: rows.length, data: rows });
+    res.json({
+      count: rows.length,
+      data: rows,
+      batches: availableBatches,
+      scope: {
+        department: scope.department,
+        branches: scope.isAdmin ? BRANCHES : scope.branches,
+        isAdmin: scope.isAdmin,
+      },
+    });
   } catch (err) {
     req.logger.error('Report export error', { err: err.message });
     res.status(500).json({ error: 'Failed to generate report' });

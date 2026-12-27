@@ -5,6 +5,7 @@ const { authMiddleware, requireRole } = require('../middleware/auth');
 const emailService = require('../services/emailService');
 const { notify } = require('../services/notificationService');
 const { uploadToStorage } = require('../utils/storage');
+const { buildScope, coordinatorScopeError, coordinatorCanAccessStudent } = require('../utils/scope');
 const { cleanAdditionalInfo } = require('../services/pdfService');
 const {
   fetchDocumentsForLors,
@@ -74,7 +75,8 @@ function canAccessRequest(user, lor) {
   if (!user || !lor) return false;
   if (user.role === 'student') return lor.student_id === user.id;
   if (user.role === 'faculty') return lor.faculty_id === user.id;
-  if (user.role === 'coordinator' || user.role === 'admin') return true;
+  if (user.role === 'admin') return true;
+  if (user.role === 'coordinator') return coordinatorCanAccessStudent(user, lor.student);
   return false;
 }
 
@@ -239,6 +241,50 @@ router.get('/', authMiddleware, async (req, res) => {
   const offset = (page - 1) * limit;
 
   try {
+    // Coordinators only see requests of students in their mapped branch(es).
+    // Fetching scoped rows first gives an accurate total under the embedded
+    // student branch filter.
+    if (req.user.role === 'coordinator') {
+      const scope = buildScope(req.user);
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+
+      const scopedRows = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('lor_requests')
+          .select(LOR_SELECT)
+          .not('purpose', 'in', `(${PLACEMENT_PURPOSES.join(',')})`)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, from + 999);
+        if (error) return res.status(400).json({ error: error.message });
+        // Filter by the embedded student's branch in JS; PostgREST embedded
+        // filters are left joins and cannot be relied on for strict scoping.
+        scopedRows.push(...(data || []).filter(r => scope.branches.includes(r.student?.branch)));
+        if (!data || data.length < 1000) break;
+      }
+
+      let filtered = scopedRows;
+      if (status) filtered = filtered.filter(r => r.status === status);
+      const term = String(search || '').trim().toLowerCase();
+      if (term) {
+        filtered = filtered.filter(r => [
+          r.student?.name, r.student?.usn, r.faculty?.name,
+          r.purpose, r.institution_name, r.program_name,
+        ].some(v => String(v || '').toLowerCase().includes(term)));
+      }
+      const pageRows = filtered.slice(offset, offset + limit);
+      let requests = pageRows;
+      try {
+        const docsMap = await fetchDocumentsForLors(sb, pageRows);
+        requests = pageRows.map(r => ({ ...r, documents: docsMap.get(r.id) || emptyDocuments() }));
+      } catch (docErr) {
+        req.logger.error('Document attach error', { err: docErr.message });
+        requests = pageRows.map(r => ({ ...r, documents: emptyDocuments() }));
+      }
+      return res.json({ requests, total: filtered.length, page, limit });
+    }
+
     let query = sb.from('lor_requests')
       .select(LOR_SELECT, { count: 'exact' })
       .not('purpose', 'in', `(${PLACEMENT_PURPOSES.join(',')})`)
@@ -514,7 +560,10 @@ router.patch('/:id/outcome', authMiddleware, requireRole('student'), async (req,
 // Download PDF (same access rules as viewing a single request)
 router.get('/:id/download', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')
-    .select('id, student_id, faculty_id, pdf_url, status, letter_template')
+    .select(`
+      id, student_id, faculty_id, pdf_url, status, letter_template,
+      student:users!lor_requests_student_id_fkey(name, branch, batch)
+    `)
     .eq('id', req.params.id)
     .single();
 
@@ -534,7 +583,7 @@ router.get('/:id/pdf', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')
     .select(`
       id, student_id, faculty_id, pdf_url, status, letter_template,
-      student:users!lor_requests_student_id_fkey(name, usn),
+      student:users!lor_requests_student_id_fkey(name, usn, branch, batch),
       faculty:users!lor_requests_faculty_id_fkey(name)
     `)
     .eq('id', req.params.id)

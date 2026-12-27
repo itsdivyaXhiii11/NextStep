@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  LayoutDashboard, List, BarChart2, Users, Briefcase, Building2, Search,
+  Users, Briefcase, Building2, Search, ShieldCheck,
   CheckCircle, Clock, XCircle, GraduationCap, FileText, Eye, Download,
   Loader2, MapPin, Wallet, RefreshCw, Filter, X,
 } from 'lucide-react'
@@ -10,15 +10,8 @@ import OfferLetterModal, {
 } from '../../components/OfferLetterModal'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
-import { BRANCHES, batchLabel, batchOptions } from '../../constants/academics'
-
-const NAV = [
-  { to: '/coordinator',            label: 'Dashboard',              icon: LayoutDashboard },
-  { to: '/coordinator/requests',   label: 'Requests',               icon: List },
-  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/coordinator/reports',    label: 'Reports',                icon: BarChart2 },
-  { to: '/coordinator/users',      label: 'Users',                  icon: Users },
-]
+import { batchLabel } from '../../constants/academics'
+import { COORDINATOR_NAV } from '../../constants/coordinatorNav'
 
 const EMPTY_FILTERS = { search: '', category: '', status: '', company: '', branch: '', batch: '' }
 
@@ -30,6 +23,7 @@ function filenameFromDisposition(disposition, fallback) {
 export default function CoordPlacements() {
   const [records, setRecords] = useState([])
   const [summary, setSummary] = useState(null)
+  const [scope, setScope] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filters, setFilters] = useState(EMPTY_FILTERS)
@@ -43,6 +37,7 @@ export default function CoordPlacements() {
       const { data } = await api.get('/placement')
       setRecords(data.records || [])
       setSummary(data.summary || null)
+      setScope(data.scope || null)
     } catch (err) {
       const message = err.response?.data?.error || 'Failed to load placement offers'
       setError(message)
@@ -59,15 +54,20 @@ export default function CoordPlacements() {
   const hasFilters = Object.values(filters).some(Boolean)
 
   const branchOptions = useMemo(() => {
-    const set = new Set(BRANCHES)
+    if (scope?.branches?.length) return scope.branches
+    const set = new Set()
     records.forEach(r => { if (r.student?.branch) set.add(r.student.branch) })
     return [...set]
-  }, [records])
+  }, [records, scope])
 
-  const batchChoices = useMemo(
-    () => batchOptions(records.map(r => r.student?.batch).filter(Boolean)),
-    [records],
-  )
+  const batchChoices = useMemo(() => {
+    const set = new Set()
+    records.forEach(r => {
+      const y = Number(r.student?.batch)
+      if (Number.isInteger(y) && y > 0) set.add(y)
+    })
+    return [...set].sort((a, b) => b - a)
+  }, [records])
 
   const filtered = useMemo(() => {
     const q = filters.search.trim().toLowerCase()
@@ -165,7 +165,7 @@ export default function CoordPlacements() {
   ]
 
   return (
-    <Layout navItems={NAV} title="Placements & Internships">
+    <Layout navItems={COORDINATOR_NAV} title="Placements & Internships">
       <div className="space-y-5">
 
         {/* Hero */}
@@ -176,6 +176,10 @@ export default function CoordPlacements() {
             <p className="text-emerald-50/90 text-sm mt-1 max-w-2xl">
               Company-wise and student-wise counts, verification status and all offer letters with PDF previews.
             </p>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white/15 border border-white/20 rounded-lg px-2.5 py-1 mt-2.5">
+              <ShieldCheck size={12} />
+              {scope?.department || 'Your department'} only{scope?.branches?.length ? ` · ${scope.branches.join(', ')}` : ''}
+            </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {s.pending > 0 && (
@@ -298,8 +302,8 @@ export default function CoordPlacements() {
                 <option value="rejected">Needs attention</option>
                 <option value="withdrawn">Withdrawn</option>
               </select>
-              <select className="form-select !py-2.5 text-sm" value={filters.branch} onChange={e => setFilter('branch', e.target.value)}>
-                <option value="">All branches</option>
+              <select className="form-select !py-2.5 text-sm" value={filters.branch} onChange={e => setFilter('branch', e.target.value)} aria-label="Filter by branch">
+                <option value="">{branchOptions.length === 1 ? `${branchOptions[0]} (my department)` : 'All branches in my department'}</option>
                 {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}
               </select>
               <select className="form-select !py-2.5 text-sm" value={filters.batch} onChange={e => setFilter('batch', e.target.value)} aria-label="Filter by batch">

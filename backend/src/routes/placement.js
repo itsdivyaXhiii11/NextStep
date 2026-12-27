@@ -9,6 +9,12 @@ const multer = require('multer');
 const { authMiddleware, requireRole } = require('../middleware/auth');
 const { notify, notifyMany } = require('../services/notificationService');
 const { uploadToStorage } = require('../utils/storage');
+const {
+  buildScope,
+  coordinatorScopeError,
+  coordinatorCanAccessStudent,
+} = require('../utils/scope');
+const { BRANCHES } = require('../constants/academics');
 
 const PLACEMENT_MARKER = 'placement_cell';
 const CATEGORIES = ['Placement', 'Internship'];
@@ -101,7 +107,8 @@ function formatOffer(row) {
 
 function canAccessOffer(user, row) {
   if (!user || !row) return false;
-  if (user.role === 'coordinator' || user.role === 'admin') return true;
+  if (user.role === 'admin') return true;
+  if (user.role === 'coordinator') return coordinatorCanAccessStudent(user, row.student);
   if (user.role === 'student') return row.student_id === user.id;
   return false;
 }
@@ -128,13 +135,15 @@ async function getPlacementOwnerId(sb) {
   return admin?.id || null;
 }
 
-async function getCoordinatorIds(sb) {
+async function getCoordinatorIds(sb, branch) {
   const { data } = await sb
     .from('users')
-    .select('id')
+    .select('id, department, branch')
     .eq('role', 'coordinator')
     .eq('status', 'active');
-  return (data || []).map(u => u.id);
+  return (data || [])
+    .filter(u => !branch || buildScope(u).branches.includes(branch))
+    .map(u => u.id);
 }
 
 async function fetchAllPlacementRows(sb) {
@@ -303,7 +312,7 @@ router.post('/', authMiddleware, requireRole('student'), uploadOffer, async (req
       return res.status(400).json({ error: error.message });
     }
 
-    const coordinatorIds = await getCoordinatorIds(sb);
+    const coordinatorIds = await getCoordinatorIds(sb, req.user.branch);
     await notifyMany(sb, coordinatorIds, {
       title: `New ${category.toLowerCase()} offer submitted`,
       message: `${req.user.name || 'A student'}${req.user.usn ? ` (${req.user.usn})` : ''} submitted a ${category.toLowerCase()} offer from ${company} for ${role}.`,
@@ -339,11 +348,28 @@ router.get('/mine', authMiddleware, requireRole('student'), async (req, res) => 
 });
 
 // Coordinator / Admin: all offers + one-click summary counts and company-wise stats.
+// Coordinators only receive offers belonging to students in their department.
 router.get('/', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
   try {
+    const scope = buildScope(req.user);
+    if (!scope.isAdmin) {
+      const scopeError = coordinatorScopeError(scope);
+      if (scopeError) return res.status(403).json({ error: scopeError });
+    }
     const rows = await fetchAllPlacementRows(req.supabase);
-    const records = rows.map(formatOffer);
-    res.json({ records, summary: buildSummary(records) });
+    const scopedRows = scope.isAdmin
+      ? rows
+      : rows.filter(r => scope.branches.includes(r.student?.branch));
+    const records = scopedRows.map(formatOffer);
+    res.json({
+      records,
+      summary: buildSummary(records),
+      scope: {
+        department: scope.department,
+        branches: scope.isAdmin ? BRANCHES : scope.branches,
+        isAdmin: scope.isAdmin,
+      },
+    });
   } catch (err) {
     req.logger.error('Placement list error', { err: err.message });
     res.status(500).json({ error: 'Failed to load placement offers' });
@@ -402,12 +428,18 @@ router.patch('/:id/review', authMiddleware, requireRole('coordinator', 'admin'),
   try {
     const { data: existing, error: fetchError } = await req.supabase
       .from('lor_requests')
-      .select('*')
+      .select(`
+        *,
+        student:users!lor_requests_student_id_fkey(name, email, usn, branch, batch)
+      `)
       .eq('id', req.params.id)
       .maybeSingle();
 
     if (fetchError || !existing || existing.letter_template !== PLACEMENT_MARKER) {
       return res.status(404).json({ error: 'Offer not found' });
+    }
+    if (req.user.role === 'coordinator' && !canAccessOffer(req.user, existing)) {
+      return res.status(403).json({ error: 'You can only review offers for students in your department.' });
     }
     if (existing.status !== 'pending') {
       return res.status(400).json({ error: `This offer has already been ${existing.status}` });
@@ -463,7 +495,7 @@ router.get('/:id/offer-letter', authMiddleware, async (req, res) => {
       .from('lor_requests')
       .select(`
         id, student_id, purpose, company_name, institution_name, pdf_url, letter_template,
-        student:users!lor_requests_student_id_fkey(name, usn)
+        student:users!lor_requests_student_id_fkey(name, usn, branch, batch)
       `)
       .eq('id', req.params.id)
       .maybeSingle();
@@ -503,3 +535,4 @@ router.get('/:id/offer-letter', authMiddleware, async (req, res) => {
 module.exports = router;
 module.exports.PLACEMENT_MARKER = PLACEMENT_MARKER;
 module.exports.PLACEMENT_PURPOSES = CATEGORIES;
+module.exports.formatOffer = formatOffer;

@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, List, BarChart2, Users, Briefcase, FileText, Clock, CheckCircle, TrendingUp, UserCog } from 'lucide-react'
+import { Users, Briefcase, FileText, Clock, CheckCircle, TrendingUp, UserCog, FolderArchive, List } from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import { managedBranches } from '../../constants/academics'
-
-const NAV = [
-  { to: '/coordinator',          label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/coordinator/requests', label: 'Requests',  icon: List },
-  { to: '/coordinator/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/coordinator/reports',  label: 'Reports',   icon: BarChart2 },
-  { to: '/coordinator/users',    label: 'Users',     icon: Users },
-]
+import { COORDINATOR_NAV } from '../../constants/coordinatorNav'
 
 export default function CoordDashboard() {
   const { user } = useAuth()
@@ -22,14 +15,14 @@ export default function CoordDashboard() {
   const branches = managedBranches(department)
 
   useEffect(() => {
-    Promise.all([
-      api.get('/analytics/dashboard'),
-      api.get('/admin/stats'),
-    ]).then(([a, s]) => setStats({ ...a.data, ...s.data })).finally(() => setLoading(false))
+    api.get('/analytics/dashboard')
+      .then(r => setStats(r.data))
+      .catch(() => setStats(null))
+      .finally(() => setLoading(false))
   }, [])
 
   return (
-    <Layout navItems={NAV} title="Coordinator Overview">
+    <Layout navItems={COORDINATOR_NAV} title="Coordinator Overview">
       <div className="space-y-6">
 
         <div className="card p-5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white">
@@ -42,6 +35,9 @@ export default function CoordDashboard() {
           <div className="flex flex-wrap items-center gap-2.5 mt-4">
             <Link to="/coordinator/users" className="inline-flex items-center gap-2 bg-white text-emerald-700 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-emerald-50 transition-colors">
               <UserCog size={15} /> Manage students &amp; faculty
+            </Link>
+            <Link to="/coordinator/records" className="inline-flex items-center gap-2 bg-white/15 border border-white/25 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-white/20 transition-colors">
+              <FolderArchive size={15} /> Batch records
             </Link>
             <Link to="/coordinator/placements" className="inline-flex items-center gap-2 bg-white/15 border border-white/25 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-white/20 transition-colors">
               <Briefcase size={15} /> Placement &amp; Internship Cell
@@ -58,7 +54,7 @@ export default function CoordDashboard() {
                 { label: 'Total LORs',  value: stats?.total || 0,    icon: FileText,    color: 'text-primary bg-primary-soft' },
                 { label: 'Pending',     value: stats?.pending || 0,  icon: Clock,       color: 'text-amber-600 bg-amber-50' },
                 { label: 'Approved',    value: stats?.approved || 0, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50' },
-                { label: 'Students',    value: stats?.users?.students || stats?.students || 0, icon: Users, color: 'text-blue-600 bg-blue-50' },
+                { label: 'Students',    value: stats?.students || 0, icon: Users, color: 'text-blue-600 bg-blue-50' },
               ].map(card => (
                 <div key={card.label} className="card p-4">
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>

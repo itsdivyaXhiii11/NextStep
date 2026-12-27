@@ -6,7 +6,12 @@ const crypto = require('crypto');
 const { authMiddleware, requireRole } = require('../middleware/auth');
 const { notify } = require('../services/notificationService');
 const emailService = require('../services/emailService');
-const { BRANCHES, DEPARTMENT_BRANCHES } = require('../constants/academics');
+const { BRANCHES } = require('../constants/academics');
+const { buildScope, batchLabel } = require('../utils/scope');
+const { fetchDocumentsForLors, emptyDocuments } = require('../services/lorDocumentService');
+const { createZip } = require('../services/zipService');
+const placementModule = require('./placement');
+const { formatOffer } = placementModule;
 
 const USER_STATUSES = ['active', 'pending', 'readonly', 'deactivated'];
 const EDITABLE_STATUSES = ['active', 'readonly', 'deactivated'];
@@ -21,22 +26,19 @@ function normalizeEmail(value) {
   return String(value ?? '').trim().toLowerCase().slice(0, 254);
 }
 
-function buildScope(user) {
-  if (user.role === 'admin') {
-    return { isAdmin: true, department: null, branches: BRANCHES };
-  }
-  const department = String(user.department || user.branch || '').trim();
-  return {
-    isAdmin: false,
-    department,
-    branches: DEPARTMENT_BRANCHES[department] || [],
-  };
-}
-
 function requireDepartment(scope, res) {
   if (scope.isAdmin) return true;
   if (!scope.department) {
     res.status(403).json({ error: 'Your coordinator account is not assigned to a department yet. Contact the administrator.' });
+    return false;
+  }
+  return true;
+}
+
+function requireBranchScope(scope, res) {
+  if (!requireDepartment(scope, res)) return false;
+  if (!scope.branches.length) {
+    res.status(403).json({ error: `Student records are not mapped for the ${scope.department} department.` });
     return false;
   }
   return true;
@@ -501,6 +503,328 @@ router.post('/users/bulk', authMiddleware, requireRole('coordinator'), async (re
   } catch (err) {
     req.logger.error('Coordinator bulk import error', { err: err.message });
     res.status(500).json({ error: 'Bulk import failed. Please try again.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Department + batch scoped records for the coordinator portal.
+// Every query here is constrained to the coordinator's mapped branch(es), so
+// a CSE coordinator can never see ECE/ISE records, and the selected batch
+// filter is applied strictly within that scope.
+// ---------------------------------------------------------------------------
+
+async function fetchStudentsInBranches(sb, branches) {
+  if (!Array.isArray(branches) || !branches.length) return [];
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await sb
+      .from('users')
+      .select('id, name, email, phone, usn, branch, batch, status, created_at')
+      .eq('role', 'student')
+      .in('branch', branches)
+      .order('name', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+async function fetchScopedLorRows(sb, branches) {
+  if (!Array.isArray(branches) || !branches.length) return [];
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await sb
+      .from('lor_requests')
+      .select(`
+        *,
+        student:users!lor_requests_student_id_fkey(id, name, email, phone, usn, branch, batch),
+        faculty:users!lor_requests_faculty_id_fkey(id, name, email, designation, department)
+      `)
+      .not('purpose', 'in', '(Placement,Internship)')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  // Filter in JS: PostgREST embedded-resource filters behave as left-join
+  // filters and can return rows whose student embed is null. Explicit branch
+  // filtering here guarantees strict department isolation.
+  return rows.filter(r => branches.includes(r.student?.branch));
+}
+
+async function fetchScopedPlacementRows(sb, branches) {
+  if (!Array.isArray(branches) || !branches.length) return [];
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await sb
+      .from('lor_requests')
+      .select(`
+        *,
+        student:users!lor_requests_student_id_fkey(id, name, email, phone, usn, branch, batch)
+      `)
+      .eq('letter_template', 'placement_cell')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows.filter(r => branches.includes(r.student?.branch));
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function zipSafePart(value, fallback = '') {
+  return String(value || '')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 70) || fallback;
+}
+
+// Lightweight scope + available batch list for coordinator filter dropdowns.
+router.get('/scope', authMiddleware, requireRole('coordinator', 'admin'), async (req, res) => {
+  const sb = req.supabase;
+  const scope = buildScope(req.user);
+  if (!scope.isAdmin) {
+    if (!requireDepartment(scope, res)) return;
+    if (!scope.branches.length) {
+      return res.status(403).json({ error: `Student records are not mapped for the ${scope.department} department.` });
+    }
+  }
+  try {
+    const students = await fetchStudentsInBranches(sb, scope.isAdmin ? BRANCHES : scope.branches);
+    const batchMap = {};
+    students.forEach(s => {
+      if (s.batch) batchMap[s.batch] = (batchMap[s.batch] || 0) + 1;
+    });
+    const batches = Object.entries(batchMap)
+      .map(([batch, count]) => ({
+        batch: Number(batch),
+        label: batchLabel(Number(batch)),
+        count,
+      }))
+      .sort((a, b) => b.batch - a.batch);
+    res.json({
+      scope: {
+        department: scope.department,
+        branches: scope.isAdmin ? BRANCHES : scope.branches,
+        isAdmin: scope.isAdmin,
+      },
+      batches,
+      batchYears: batches.map(b => b.batch),
+    });
+  } catch (err) {
+    req.logger.error('Coordinator scope error', { err: err.message });
+    res.status(500).json({ error: 'Failed to load department scope' });
+  }
+});
+
+// One section with every student, LOR request, placement and internship of a
+// single batch in the coordinator's department.
+router.get('/batch-records', authMiddleware, requireRole('coordinator'), async (req, res) => {
+  const sb = req.supabase;
+  const scope = buildScope(req.user);
+  if (!requireBranchScope(scope, res)) return;
+
+  const requestedBatch = req.query.batch;
+  let requested = null;
+  if (requestedBatch !== undefined && String(requestedBatch).trim() !== '') {
+    requested = parseBatchFlexible(requestedBatch);
+    if (!requested) return res.status(400).json({ error: 'Enter a valid batch (for example 2024-2028).' });
+  }
+
+  try {
+    const [allStudents, allLors, allPlacements] = await Promise.all([
+      fetchStudentsInBranches(sb, scope.branches),
+      fetchScopedLorRows(sb, scope.branches),
+      fetchScopedPlacementRows(sb, scope.branches),
+    ]);
+
+    const batchSet = new Set();
+    allStudents.forEach(s => { if (s.batch) batchSet.add(Number(s.batch)); });
+    allLors.forEach(l => { if (l.student?.batch) batchSet.add(Number(l.student.batch)); });
+    allPlacements.forEach(p => { if (p.student?.batch) batchSet.add(Number(p.student.batch)); });
+    const availableBatches = [...batchSet].filter(y => Number.isInteger(y) && y > 0).sort((a, b) => b - a);
+
+    const batch = requested || availableBatches[0] || null;
+    const emptyCounts = {
+      students: 0, lorTotal: 0, lorApproved: 0, lorPending: 0, lorRejected: 0, lorWithdrawn: 0,
+      hardCopies: 0, admissionDocs: 0, placements: 0, internships: 0,
+      offersTotal: 0, offersVerified: 0, offersPending: 0, offersRejected: 0,
+    };
+
+    if (!batch) {
+      return res.json({
+        scope: { department: scope.department, branches: scope.branches },
+        batch: null,
+        batchLabel: '',
+        availableBatches,
+        counts: emptyCounts,
+        students: [],
+        lorRequests: [],
+        placements: [],
+      });
+    }
+
+    const students = allStudents.filter(s => Number(s.batch) === batch);
+    const lorfiltered = allLors.filter(l => Number(l.student?.batch) === batch);
+    const placementFiltered = allPlacements
+      .filter(p => Number(p.student?.batch) === batch)
+      .map(formatOffer);
+
+    let docsMap = new Map();
+    try {
+      docsMap = await fetchDocumentsForLors(sb, lorfiltered);
+    } catch (docErr) {
+      req.logger.error('Batch records document attach error', { err: docErr.message });
+    }
+    const lorRequests = lorfiltered.map(l => ({
+      ...l,
+      documents: docsMap.get(l.id) || emptyDocuments(),
+    }));
+
+    const activeOffers = placementFiltered.filter(p => p.status !== 'withdrawn');
+    const counts = {
+      students: students.length,
+      lorTotal: lorRequests.length,
+      lorApproved: lorRequests.filter(l => l.status === 'approved').length,
+      lorPending: lorRequests.filter(l => l.status === 'pending').length,
+      lorRejected: lorRequests.filter(l => l.status === 'rejected').length,
+      lorWithdrawn: lorRequests.filter(l => l.status === 'withdrawn').length,
+      hardCopies: lorRequests.filter(l => l.documents?.hard_copy).length,
+      admissionDocs: lorRequests.filter(l => l.documents?.admission_doc).length,
+      placements: activeOffers.filter(p => p.category === 'Placement').length,
+      internships: activeOffers.filter(p => p.category === 'Internship').length,
+      offersTotal: activeOffers.length,
+      offersVerified: placementFiltered.filter(p => p.status === 'approved').length,
+      offersPending: placementFiltered.filter(p => p.status === 'pending').length,
+      offersRejected: placementFiltered.filter(p => p.status === 'rejected').length,
+    };
+
+    const enrichedStudents = students.map(s => {
+      const studentLors = lorRequests.filter(l => l.student_id === s.id);
+      const studentOffers = placementFiltered.filter(p => p.student_id === s.id);
+      return {
+        ...s,
+        lor_count: studentLors.length,
+        approved_lor_count: studentLors.filter(l => l.status === 'approved').length,
+        offer_count: studentOffers.filter(p => p.status !== 'withdrawn').length,
+        hard_copy_submitted: studentLors.some(l => l.documents?.hard_copy),
+        admission_doc_submitted: studentLors.some(l => l.documents?.admission_doc),
+      };
+    });
+
+    res.json({
+      scope: { department: scope.department, branches: scope.branches },
+      batch,
+      batchLabel: batchLabel(batch),
+      availableBatches,
+      counts,
+      students: enrichedStudents,
+      lorRequests,
+      placements: placementFiltered,
+    });
+  } catch (err) {
+    req.logger.error('Coordinator batch records error', { err: err.message });
+    res.status(500).json({ error: 'Failed to load batch records' });
+  }
+});
+
+// One-click ZIP of every approved LOR PDF for a batch (department scoped).
+// Files are named with the student name, and a summary CSV is included.
+router.get('/batch-records/lor-archive', authMiddleware, requireRole('coordinator'), async (req, res) => {
+  const sb = req.supabase;
+  const scope = buildScope(req.user);
+  if (!requireBranchScope(scope, res)) return;
+
+  const batch = parseBatchFlexible(req.query.batch);
+  if (!batch) return res.status(400).json({ error: 'Choose the batch to download.' });
+
+  try {
+    const allLors = await fetchScopedLorRows(sb, scope.branches);
+    const approved = allLors.filter(l => (
+      Number(l.student?.batch) === batch
+      && l.status === 'approved'
+      && Boolean(l.pdf_url)
+    ));
+
+    if (!approved.length) {
+      return res.status(404).json({ error: `No approved LOR PDFs found for ${batchLabel(batch)} in ${scope.department}.` });
+    }
+
+    const downloaded = await mapWithConcurrency(approved, 4, async (lor) => {
+      try {
+        const upstream = await fetch(lor.pdf_url);
+        if (!upstream.ok) return { lor, error: `Storage returned ${upstream.status}` };
+        const buffer = Buffer.from(await upstream.arrayBuffer());
+        return { lor, buffer };
+      } catch (err) {
+        return { lor, error: err.message };
+      }
+    });
+
+    const entries = [];
+    const summaryRows = [];
+    const usedNames = new Set();
+
+    downloaded.forEach(({ lor, buffer }) => {
+      if (!buffer) return;
+      const student = lor.student || {};
+      const parts = [
+        zipSafePart(student.name, 'Student'),
+        zipSafePart(student.usn),
+        zipSafePart(lor.purpose, 'LOR'),
+      ].filter(Boolean);
+      const baseName = parts.join(' - ');
+      let fileName = `${baseName}.pdf`;
+      let n = 2;
+      while (usedNames.has(fileName.toLowerCase())) {
+        fileName = `${baseName} (${n}).pdf`;
+        n += 1;
+      }
+      usedNames.add(fileName.toLowerCase());
+      entries.push({ name: fileName, buffer });
+      summaryRows.push([
+        student.name || '', student.usn || '', student.email || '', student.branch || '',
+        batchLabel(Number(student.batch)), lor.faculty?.name || '', lor.purpose || '',
+        lor.institution_name || '', lor.program_name || '', lor.status || '',
+        lor.approved_at || lor.decision_at || '', fileName,
+      ]);
+    });
+
+    if (!entries.length) {
+      return res.status(502).json({ error: 'Could not download the LOR PDFs from storage. Please try again.' });
+    }
+
+    const summaryHeader = [
+      'Student Name', 'USN', 'Email', 'Branch', 'Batch', 'Faculty', 'Purpose',
+      'Institution', 'Program', 'Status', 'Approved Date', 'Zip File Name',
+    ];
+    const csv = [summaryHeader, ...summaryRows]
+      .map(row => row.map(csvCell).join(','))
+      .join('\n');
+    entries.unshift({ name: 'LOR-Summary.csv', buffer: Buffer.from(`\uFEFF${csv}`, 'utf8') });
+
+    const zipBuffer = createZip(entries);
+    const zipName = `NextStep-LORs-${zipSafePart(scope.department, 'Department')}-${batchLabel(batch)}.zip`;
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
+    res.setHeader('Content-Length', zipBuffer.length);
+    res.send(zipBuffer);
+  } catch (err) {
+    req.logger.error('Coordinator LOR archive error', { err: err.message });
+    res.status(500).json({ error: 'Failed to build the LOR ZIP archive. Please try again.' });
   }
 });
 
