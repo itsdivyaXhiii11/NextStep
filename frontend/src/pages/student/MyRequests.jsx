@@ -6,6 +6,7 @@ import {
   Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2, Stamp, ShieldCheck, Upload, Search,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
+import LorActivityTimeline from '../../components/LorActivityTimeline'
 import DocumentUploadModal from '../../components/DocumentUploadModal'
 import api from '../../utils/api'
 import { requestListParams } from '../../utils/requestSearch'
@@ -59,60 +60,6 @@ function splitAdditionalInfo(value) {
     original: raw.slice(0, idx).trim(),
     changeNote: raw.slice(idx + marker.length).trim(),
   }
-}
-
-function StatusTimeline({ request }) {
-  const steps = [{ label: 'Request submitted', date: request.created_at, done: true, color: 'text-emerald-600 bg-emerald-50' }]
-
-  if (request.status === 'pending') {
-    steps.push({ label: 'Awaiting faculty review', date: null, done: false, current: true, color: 'text-amber-600 bg-amber-50' })
-  } else if (request.status === 'withdrawn') {
-    steps.push({ label: 'Withdrawn by you', date: request.withdrawn_at, done: true, color: 'text-gray-500 bg-gray-100' })
-  } else if (request.status === 'rejected') {
-    steps.push({ label: 'Rejected by faculty', date: request.decision_at, done: true, color: 'text-red-600 bg-red-50' })
-  } else if (request.status === 'approved') {
-    steps.push({ label: 'Approved by faculty', date: request.decision_at || request.approved_at, done: true, color: 'text-emerald-600 bg-emerald-50' })
-    steps.push({
-      label: request.pdf_url ? 'LOR PDF generated' : 'Generating LOR PDF',
-      date: request.approved_at,
-      done: Boolean(request.pdf_url),
-      color: 'text-emerald-600 bg-emerald-50',
-    })
-    if (request.documents?.hard_copy) {
-      steps.push({
-        label: 'Stamped hard copy submitted',
-        date: request.documents.hard_copy.uploaded_at,
-        done: true,
-        color: 'text-emerald-600 bg-emerald-50',
-      })
-    }
-    if (request.documents?.admission_doc) {
-      steps.push({
-        label: 'Admission proof submitted',
-        date: request.documents.admission_doc.uploaded_at,
-        done: true,
-        color: 'text-emerald-600 bg-emerald-50',
-      })
-    }
-  }
-
-  return (
-    <div className="space-y-2.5">
-      {steps.map((step, idx) => (
-        <div key={idx} className="flex items-start gap-2.5">
-          <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${step.color}`}>
-            {step.done
-              ? (request.status === 'withdrawn' && idx === 1 ? <Ban size={12} /> : request.status === 'rejected' && idx === 1 ? <XCircle size={12} /> : <CheckCircle size={12} />)
-              : <Clock size={12} />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className={`text-xs font-medium ${step.done || step.current ? 'text-gray-700' : 'text-gray-400'}`}>{step.label}</p>
-            {step.date && <p className="text-[11px] text-gray-400 mt-0.5">{new Date(step.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
 }
 
 function OutcomeModal({ request, onClose, onSaved }) {
@@ -656,8 +603,8 @@ export default function StudentMyRequests() {
 
                       <div className="grid sm:grid-cols-2 gap-4">
                         <div>
-                          <p className="text-xs font-medium text-gray-700 mb-2">Status timeline</p>
-                          <StatusTimeline request={req} />
+                          <p className="text-xs font-medium text-gray-700 mb-2">Activity timeline</p>
+                          <LorActivityTimeline request={req} />
                         </div>
                         <div className="space-y-2">
                           <p className="text-xs font-medium text-gray-700">Files</p>
