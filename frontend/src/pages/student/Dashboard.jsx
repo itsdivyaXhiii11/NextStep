@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Briefcase, FileText, Clock, CheckCircle, XCircle, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, PlusCircle, List, User, Briefcase, FileText, Clock, CheckCircle, XCircle, ArrowRight, CalendarClock } from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import { batchLabel } from '../../constants/academics'
+import { deadlineReminders, deadlineLabel } from '../../utils/deadlineReminders'
 
 const NAV = [
   { to: '/student',          label: 'Dashboard',   icon: LayoutDashboard },
@@ -29,6 +30,7 @@ export default function StudentDashboard() {
   useEffect(() => {
     api.get('/analytics/dashboard').then(r => setStats(r.data)).finally(() => setLoading(false))
   }, [])
+  const reminders = deadlineReminders(stats?.requests)
 
   return (
     <Layout navItems={NAV} title="Dashboard">
@@ -71,6 +73,30 @@ export default function StudentDashboard() {
               </div>
             ))}
           </div>
+        )}
+
+        {!loading && reminders.length > 0 && (
+          <section className="card p-5" aria-labelledby="deadline-reminders-title">
+            <div className="flex items-center gap-2 mb-3">
+              <CalendarClock size={18} className="text-amber-600" />
+              <h3 id="deadline-reminders-title" className="font-display font-semibold text-gray-900">Deadline reminders</h3>
+            </div>
+            <p className="text-xs text-gray-500 mb-3">Pending requests due within 7 days or overdue.</p>
+            <div className="space-y-2">
+              {reminders.slice(0, 5).map(request => (
+                <Link key={request.id} to={`/student/requests?id=${encodeURIComponent(request.id)}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50/50 px-3 py-2.5 hover:bg-amber-50">
+                  <span className="text-sm font-medium text-gray-800 truncate">{request.institution_name || request.purpose}</span>
+                  <span className={`shrink-0 text-xs font-medium ${request.daysLeft < 0 ? 'text-red-700' : 'text-amber-700'}`}>
+                    {deadlineLabel(request.daysLeft)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            {reminders.length > 5 && <Link to="/student/requests" className="inline-block mt-3 text-xs text-primary hover:underline">
+              View all requests
+            </Link>}
+          </section>
         )}
 
         {/* Recent requests */}
