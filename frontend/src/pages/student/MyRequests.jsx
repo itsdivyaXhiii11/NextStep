@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard, PlusCircle, List, User, Briefcase, Download, Filter,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink,
-  Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2, Stamp, ShieldCheck, Upload,
+  Clock, CheckCircle, XCircle, Ban, X, PenLine, Loader2, Stamp, ShieldCheck, Upload, Search,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
 import DocumentUploadModal from '../../components/DocumentUploadModal'
 import api from '../../utils/api'
+import { requestListParams } from '../../utils/requestSearch'
 import toast from 'react-hot-toast'
 
 const NAV = [
@@ -329,6 +330,8 @@ export default function StudentMyRequests() {
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [expanded, setExpanded] = useState(null)
@@ -342,10 +345,17 @@ export default function StudentMyRequests() {
   const linkedId = searchParams.get('id') // set by notification and email links
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  useEffect(() => {
     let cancelled = false
     setLoading(true)
-    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
-    if (filter) params.set('status', filter)
+    const params = requestListParams({ page, limit: PAGE_SIZE, status: filter, search })
     const load = linkedId
       ? api.get(`/lor/${linkedId}`).then(r => ({ data: { requests: [r.data.lor || r.data], total: 1 } }))
       : api.get('/lor?' + params.toString())
@@ -361,7 +371,13 @@ export default function StudentMyRequests() {
       })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [filter, page, linkedId])
+  }, [filter, page, linkedId, search])
+
+  function changeSearch(value) {
+    if (linkedId) setSearchParams({}, { replace: true })
+    setSearchInput(value)
+    setExpanded(null)
+  }
 
   function changeFilter(value) {
     if (linkedId) setSearchParams({}, { replace: true })
@@ -432,6 +448,8 @@ export default function StudentMyRequests() {
     setRequests(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
     if (linkedId) setSearchParams({}, { replace: true })
     setFilter('pending')
+    setSearchInput('')
+    setSearch('')
     setPage(1)
   }
 
@@ -442,6 +460,25 @@ export default function StudentMyRequests() {
   return (
     <Layout navItems={NAV} title="My Requests">
       <div className="space-y-4">
+
+        <div className="relative max-w-md">
+          <label htmlFor="student-request-search" className="sr-only">Search requests</label>
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <input
+            id="student-request-search"
+            type="search"
+            value={searchInput}
+            onChange={e => changeSearch(e.target.value)}
+            placeholder="Search university, faculty or program…"
+            className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-10 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+          {searchInput && (
+            <button type="button" aria-label="Clear search" onClick={() => changeSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800">
+              <X size={16} />
+            </button>
+          )}
+        </div>
 
         {/* Filter bar */}
         <div className="flex items-center gap-2 flex-wrap">
@@ -468,7 +505,9 @@ export default function StudentMyRequests() {
         ) : requests.length === 0 ? (
           <div className="card p-10 text-center">
             <List size={32} className="text-gray-200 mx-auto mb-2" />
-            <p className="text-gray-400 text-sm">No requests found</p>
+            <p className="text-gray-400 text-sm">{search ? 'No requests match your search' : 'No requests found'}</p>
+            {search && <button type="button" onClick={() => changeSearch('')}
+              className="text-sm text-primary mt-3 hover:underline">Clear search</button>}
             <Link to="/student/new" className="btn-primary text-sm mt-3 inline-flex items-center gap-1.5">
               <PlusCircle size={14} /> New request
             </Link>
