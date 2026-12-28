@@ -12,17 +12,19 @@ BLUE='\033[0;34m'
 echo "NextStep local setup"
 echo
 echo "Required: Supabase project URL, anon key and service role key."
-echo "Optional: Resend API key (press Enter to skip email sending)."
+echo "Optional: Gmail API settings (press Enter to skip email sending)."
 echo
 read -r -p "Press Enter to continue..."
 
 read -r -p "Supabase project URL (https://xxx.supabase.co): " SUPABASE_URL
 read -r -p "Supabase anon key: " SUPABASE_ANON_KEY
 read -r -p "Supabase service role key: " SUPABASE_SERVICE_ROLE_KEY
-read -r -p "Resend API key (optional): " RESEND_API_KEY
-RESEND_API_KEY=${RESEND_API_KEY:-skip_for_now}
-read -r -p "Sender email address (e.g. you@gsss.edu): " RESEND_EMAIL
-RESEND_EMAIL=${RESEND_EMAIL:-noreply@gsss.edu}
+read -r -p "Sender Gmail address (optional): " GMAIL_SENDER
+read -r -p "Google OAuth client ID (optional): " GOOGLE_CLIENT_ID
+read -r -s -p "Google OAuth client secret (optional): " GOOGLE_CLIENT_SECRET
+echo
+read -r -s -p "Google refresh token (optional): " GOOGLE_REFRESH_TOKEN
+echo
 read -r -p "College address for PDF letterhead (optional): " COLLEGE_ADDRESS
 COLLEGE_ADDRESS=${COLLEGE_ADDRESS:-KRS Road, Metagalli, Mysuru, Karnataka 570016}
 
@@ -33,8 +35,10 @@ cat > backend/.env << EOF
 SUPABASE_URL=${SUPABASE_URL}
 SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
 SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
-RESEND_API_KEY=${RESEND_API_KEY}
-RESEND_FROM=GSSS NextStep <${RESEND_EMAIL}>
+GMAIL_SENDER=${GMAIL_SENDER}
+GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+GOOGLE_REFRESH_TOKEN=${GOOGLE_REFRESH_TOKEN}
 FRONTEND_URL=http://localhost:5173
 PORT=5000
 NODE_ENV=development

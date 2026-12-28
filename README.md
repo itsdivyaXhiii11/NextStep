@@ -70,7 +70,7 @@ Faculty LOR requests cover Higher Studies Abroad, Higher Studies in India, Resea
 | --- | --- |
 | Frontend | React 18, Vite 5, Tailwind CSS 3, React Router 6, Axios, Supabase JS |
 | Backend | Node.js, Express 4, Supabase JS, Multer, Helmet, Express Rate Limit, Winston |
-| Documents and email | PDFKit, Resend, node-cron |
+| Documents and email | PDFKit, Gmail API, node-cron |
 | Data and auth | Supabase Auth, PostgreSQL, Supabase Storage |
 | Hosting | Vercel (frontend), Render (backend) |
 
@@ -83,7 +83,7 @@ React SPA (Vercel)
 Express API (Render)
   |-- Supabase Auth, PostgreSQL, Storage
   |-- PDFKit letter generation
-  |-- Resend email delivery
+  |-- Gmail API email delivery
   `-- Scheduled reminders
 ```
 
@@ -131,7 +131,7 @@ NextStep/
 ### Prerequisites
 - Node.js 18 or newer and npm
 - A Supabase project
-- Optional: Resend account for email delivery
+- Optional: Google OAuth credentials for Gmail delivery (see [Gmail setup](docs/gmail-setup.md))
 
 ### 1. Clone and install
 
@@ -191,8 +191,10 @@ Open http://localhost:5173.
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side Supabase key; never expose in the frontend |
 | `SUPABASE_ANON_KEY` | Render template | Supplied to the Render Blueprint; server requests use the service role key |
 | `FRONTEND_URL` | Production | Allowed CORS origin, for example the Vercel production URL |
-| `RESEND_API_KEY` | Optional | Resend API key; use `skip_for_now` or omit to log emails instead of sending |
-| `RESEND_FROM` | Optional | Sender identity for outgoing email |
+| `GMAIL_SENDER` | For email | Gmail address of the authorized sender |
+| `GOOGLE_CLIENT_ID` | For email | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | For email | Google OAuth client secret, server only |
+| `GOOGLE_REFRESH_TOKEN` | For email | Offline token from Gmail authorization, server only |
 | `COLLEGE_ADDRESS` | Optional | College address printed in the PDF signature block; defaults to KRS Road, Metagalli, Mysuru, Karnataka 570016 |
 | `PORT` | Optional | API port; defaults to 5000 and is provided automatically on Render |
 | `NODE_ENV` | Optional | Set to `production` on Render |
@@ -249,7 +251,7 @@ vercel --prod
 ### Production notes
 
 - Add the production site URL and `<frontend-url>/reset-password` to Supabase Authentication > URL Configuration so password reset links redirect correctly.
-- Emails are skipped and logged when `RESEND_API_KEY` is `skip_for_now` or unset. Configure a verified Resend key and sender to enable delivery.
+- Emails are skipped and a warning is logged when Gmail credentials are missing. Follow [Gmail setup](docs/gmail-setup.md) to enable delivery.
 - The Render free instance sleeps after inactivity. The first request may be slow, and scheduled reminders require the service to be awake.
 - Apply `postgres/init.sql` to every new Supabase project before starting the API.
 

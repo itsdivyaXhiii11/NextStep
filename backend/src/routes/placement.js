@@ -8,6 +8,7 @@ const path = require('path');
 const multer = require('multer');
 const { authMiddleware, requireRole } = require('../middleware/auth');
 const { notify, notifyMany } = require('../services/notificationService');
+const emailService = require('../services/emailService');
 const { uploadToStorage } = require('../utils/storage');
 const {
   buildScope,
@@ -135,15 +136,14 @@ async function getPlacementOwnerId(sb) {
   return admin?.id || null;
 }
 
-async function getCoordinatorIds(sb, branch) {
+async function getCoordinators(sb, branch) {
   const { data } = await sb
     .from('users')
-    .select('id, department, branch')
+    .select('id, name, email, department, branch')
     .eq('role', 'coordinator')
     .eq('status', 'active');
   return (data || [])
-    .filter(u => !branch || buildScope(u).branches.includes(branch))
-    .map(u => u.id);
+    .filter(u => !branch || buildScope(u).branches.includes(branch));
 }
 
 async function fetchAllPlacementRows(sb) {
@@ -312,13 +312,21 @@ router.post('/', authMiddleware, requireRole('student'), uploadOffer, async (req
       return res.status(400).json({ error: error.message });
     }
 
-    const coordinatorIds = await getCoordinatorIds(sb, req.user.branch);
-    await notifyMany(sb, coordinatorIds, {
+    const coordinators = await getCoordinators(sb, req.user.branch);
+    await notifyMany(sb, coordinators.map(c => c.id), {
       title: `New ${category.toLowerCase()} offer submitted`,
       message: `${req.user.name || 'A student'}${req.user.usn ? ` (${req.user.usn})` : ''} submitted a ${category.toLowerCase()} offer from ${company} for ${role}.`,
       type: 'placement',
       lorId: inserted.id,
     });
+    for (const coordinator of coordinators) {
+      if (coordinator.email) {
+        // Email delivery is best effort; an email failure must not undo the offer.
+        void emailService.sendOfferSubmitted(coordinator.email, coordinator.name, req.user, {
+          category, company, role,
+        });
+      }
+    }
 
     res.status(201).json({
       message: 'Offer submitted to the Placement & Internship Cell for verification.',

@@ -1,14 +1,5 @@
-const { Resend } = require('resend');
-
-let resend = null;
-function getResend() {
-  if (!resend && process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 'skip_for_now') {
-    resend = new Resend(process.env.RESEND_API_KEY);
-  }
-  return resend;
-}
-
-const FROM = process.env.RESEND_FROM || 'GSSS NextStep <noreply@nextstep.gsss.edu>';
+const { createGmailTransport } = require('./gmailTransport');
+const gmail = createGmailTransport();
 const COLLEGE = 'GSSS Institute of Engineering & Technology for Women, Mysuru';
 
 // Escape every piece of user-supplied text before it goes into an email.
@@ -42,28 +33,20 @@ function layout(title, bodyHtml) {
 </html>`;
 }
 
-// Emails go out one at a time, spaced out to stay under Resend's rate limit.
+// Serialize sends within this process to avoid bursts.
 let queue = Promise.resolve();
 
 async function deliver(to, subject, html) {
-  const r = getResend();
-  if (!r) {
-    console.log(`[EMAIL SKIPPED] To: ${to} | Subject: ${subject}`);
-    return true;
+  if (!gmail.configured()) {
+    console.warn('[EMAIL SKIPPED] Gmail API is not configured');
+    return false;
   }
   try {
-    // Resend reports most failures in `error` instead of throwing
-    const { error } = await r.emails.send({ from: FROM, to, subject, html });
-    if (error) {
-      console.error(`[EMAIL FAILED] To: ${to} | Subject: ${subject} | ${error.message}`);
-      return false;
-    }
+    await gmail.send(to, subject, html);
     return true;
   } catch (err) {
-    console.error(`[EMAIL FAILED] To: ${to} | Subject: ${subject} | ${err.message}`);
+    console.error(`[EMAIL FAILED] ${err.message}`);
     return false;
-  } finally {
-    if (r) await new Promise(done => setTimeout(done, 600));
   }
 }
 
@@ -181,6 +164,20 @@ async function sendDocumentUploaded(toEmail, toName, { title, message, lor, docu
   return send(toEmail, title || 'LOR document submitted', layout('LOR Document Submitted', body));
 }
 
+async function sendOfferSubmitted(email, name, student, offer) {
+  if (!email) return;
+  const body = `
+    <p>Dear ${escapeHtml(name || 'Coordinator')},</p>
+    <p><b>${escapeHtml(student?.name || 'A student')}</b> submitted a
+      ${escapeHtml(String(offer.category || 'offer').toLowerCase())} offer.</p>
+    <table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:14px;">
+      <tr><td>Company</td><td><b>${escapeHtml(offer.company)}</b></td></tr>
+      <tr><td>Role</td><td>${escapeHtml(offer.role)}</td></tr>
+    </table>
+    ${button('/coordinator/placements', 'Review offer')}`;
+  return send(email, 'New placement or internship offer', layout('Offer Awaiting Review', body));
+}
+
 // Account approval / rejection (used by Member 1's admin approval endpoints).
 async function sendAccountApproved(email, name) {
   if (!email) return;
@@ -223,6 +220,7 @@ module.exports = {
   sendLORReminder: safe(sendLORReminder),
   sendLORChangeRequest: safe(sendLORChangeRequest),
   sendDocumentUploaded: safe(sendDocumentUploaded),
+  sendOfferSubmitted: safe(sendOfferSubmitted),
   sendAccountApproved: safe(sendAccountApproved),
   sendAccountRejected: safe(sendAccountRejected),
   sendAccountDecision: safe(sendAccountDecision),

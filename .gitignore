@@ -1,5 +1,6 @@
 node_modules/
 .env
+.gmail-oauth.json
 dist/
 build/
 .DS_Store

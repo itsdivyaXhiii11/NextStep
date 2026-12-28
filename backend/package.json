@@ -5,7 +5,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "nodemon src/index.js"
+    "dev": "nodemon src/index.js",
+    "gmail:authorize": "node scripts/authorize-gmail.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.0",
@@ -18,7 +19,6 @@
     "multer": "^1.4.5-lts.1",
     "node-cron": "^3.0.3",
     "pdfkit": "^0.15.0",
-    "resend": "^3.2.0",
     "winston": "^3.11.0"
   },
   "devDependencies": {
