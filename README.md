@@ -20,7 +20,7 @@ Faculty LOR requests cover Higher Studies Abroad, Higher Studies in India, Resea
 ### Student
 - Choose one or two faculty members when submitting an LOR request (selection is mandatory; the second faculty member is optional). Each selected faculty member receives their own request and writes their own letter.
 - Submit supporting details and documents including purpose, institution, program, deadline, SOP and resume.
-- Track each request's status with a timeline, faculty remarks and file links.
+- Track each request with a saved activity timeline, including repeat change requests, decisions and document uploads.
 - Download approved letters in one click as PDFs in the official GSSS college-template format, with a filename that identifies the student and faculty member.
 - Request changes to an approved letter with a note; the request returns to the faculty member for editing and re-approval, after which a fresh PDF is generated.
 - Withdraw pending requests and update placement or higher-studies outcomes after approval.
@@ -156,8 +156,9 @@ Update both files with your Supabase project values and local API URL.
 
 ### 3. Set up the database and storage
 
-1. Open the Supabase SQL Editor and run `postgres/init.sql`.
-2. In Supabase Storage, create a public bucket named `nextstep-files`.
+1. Open the Supabase SQL Editor and run `postgres/init.sql` for a new database.
+2. Run `postgres/migrations/001_lor_activity.sql` in the SQL Editor. For an existing database, run only this migration. Apply it before deploying the timeline API. It is safe to rerun. Older requests show only events with known timestamps.
+3. In Supabase Storage, create a public bucket named `nextstep-files`.
 
 ### 4. Create the first admin user
 
@@ -211,7 +212,7 @@ Open http://localhost:5173.
 | --- | --- |
 | Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/refresh`, `POST /api/auth/forgot-password` |
 | Public | `GET /api/public/stats`, `GET /api/public/health`, `GET /health` |
-| LOR requests | `POST /api/lor` (accepts `faculty_id` and optional `faculty_id_2`), `GET /api/lor`, `GET /api/lor/:id`, `GET /api/lor/:id/download`, `GET /api/lor/:id/pdf` (one-click attachment download) |
+| LOR requests | `POST /api/lor` (accepts `faculty_id` and optional `faculty_id_2`), `GET /api/lor`, `GET /api/lor/:id`, `GET /api/lor/:id/activity`, `GET /api/lor/:id/download`, `GET /api/lor/:id/pdf` (one-click attachment download) |
 | Student actions | `PATCH /api/lor/:id/withdraw`, `PATCH /api/lor/:id/request-changes`, `PATCH /api/lor/:id/outcome` |
 | Faculty actions | `GET /api/lor/:id/draft`, `PATCH /api/lor/:id/decision` |
 | Placement & Internship Cell | `POST /api/placement` (offer letter PDF), `GET /api/placement/mine`, `GET /api/placement`, `PATCH /api/placement/:id/withdraw`, `PATCH /api/placement/:id/review`, `GET /api/placement/:id/offer-letter` |

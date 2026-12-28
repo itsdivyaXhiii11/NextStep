@@ -344,6 +344,33 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
+// Activity is read only after the same per-request access check as the letter.
+router.get('/:id/activity', authMiddleware, async (req, res) => {
+  const sb = req.supabase;
+  try {
+    const { data: lor, error } = await sb.from('lor_requests')
+      .select('id, student_id, faculty_id, letter_template, student:users!lor_requests_student_id_fkey(branch)')
+      .eq('id', req.params.id).single();
+    if (error || !lor || lor.letter_template === PLACEMENT_MARKER || isDocumentTemplate(lor.letter_template)) {
+      return res.status(404).json({ error: 'LOR request not found' });
+    }
+    if (!canAccessRequest(req.user, lor)) {
+      return res.status(403).json({ error: 'You do not have permission to view this request' });
+    }
+    const { data: events, error: activityError } = await sb.from('lor_activity')
+      .select('id, event_type, occurred_at').eq('lor_id', lor.id)
+      .order('occurred_at', { ascending: true }).order('id', { ascending: true });
+    if (activityError) {
+      req.logger.error('LOR activity load error', { err: activityError.message });
+      return res.status(503).json({ error: 'Activity history is temporarily unavailable.' });
+    }
+    res.json({ events: events || [] });
+  } catch (err) {
+    req.logger.error('LOR activity load error', { err: err.message });
+    res.status(500).json({ error: 'Failed to load activity history.' });
+  }
+});
+
 // Get single LOR (students: own only, faculty: assigned only, coordinator/admin: all)
 router.get('/:id', authMiddleware, async (req, res) => {
   const { data, error } = await req.supabase.from('lor_requests')

@@ -59,7 +59,8 @@ echo -e "${GREEN}Setup complete.${NC}"
 echo
 echo "Before starting the app:"
 echo "  1. Run postgres/init.sql in the Supabase SQL Editor."
-echo "  2. Create a public Supabase Storage bucket named nextstep-files."
+echo "  2. Run postgres/migrations/001_lor_activity.sql in the Supabase SQL Editor."
+echo "  3. Create a public Supabase Storage bucket named nextstep-files."
 echo
 echo "Start the app:"
 echo "  Terminal 1: cd backend && npm run dev"
