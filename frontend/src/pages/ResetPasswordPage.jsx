@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Lock } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import { supabase } from '../utils/supabase'
 import toast from 'react-hot-toast'
@@ -53,52 +53,68 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell
       title="Choose a new password"
-      subtitle="Use at least 8 characters for your new password"
-      footer={<Link to="/login" className="text-primary font-semibold hover:underline">Back to sign in</Link>}
+      subtitle="Use at least 8 characters for your new password."
+      backTo="/login"
+      backLabel="Back to sign in"
+      footer={<Link to="/login" className="font-label text-label-lg text-light-primary hover:underline">Back to sign in</Link>}
     >
       {status === 'checking' && (
         <div className="flex justify-center py-8">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-light-primary border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 
       {status === 'invalid' && (
-        <div className="space-y-4 text-center">
-          <p className="text-sm text-slate-600 leading-relaxed">
+        <div className="flex flex-col gap-gutter-md items-center text-center">
+          <p className="font-body text-body-md text-light-on-surface-variant leading-relaxed">
             This password reset link is invalid or has expired.
           </p>
-          <Link to="/forgot-password" className="btn-primary w-full py-3">
+          <Link to="/forgot-password" className="btn-primary w-full">
             Request a new link
           </Link>
         </div>
       )}
 
       {status === 'ready' && (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label className="form-label">New password</label>
-            <div className="relative">
-              <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input type={showPw ? 'text' : 'password'} className="form-input pl-10 pr-10"
-                placeholder="Min. 8 characters" value={password}
-                onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
-              <button type="button" onClick={() => setShowPw(p => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                aria-label={showPw ? 'Hide password' : 'Show password'}>
-                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reset-password" className="font-label text-label-lg text-light-on-surface">New password</label>
+            <div className="relative flex items-center">
+              <input
+                id="reset-password"
+                type={showPw ? 'text' : 'password'}
+                className="form-input pr-11"
+                placeholder="Min. 8 characters"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw(p => !p)}
+                className="absolute right-2 inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+              >
+                {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
-          <div>
-            <label className="form-label">Confirm new password</label>
-            <div className="relative">
-              <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input type={showPw ? 'text' : 'password'} className="form-input pl-10"
-                placeholder="Repeat new password" value={confirmPassword}
-                onChange={e => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
-            </div>
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reset-confirm" className="font-label text-label-lg text-light-on-surface">Confirm new password</label>
+            <input
+              id="reset-confirm"
+              type={showPw ? 'text' : 'password'}
+              className="form-input"
+              placeholder="Repeat new password"
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              required
+              autoComplete="new-password"
+            />
           </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full py-3">
+          <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? 'Updating password…' : 'Update password'}
           </button>
         </form>

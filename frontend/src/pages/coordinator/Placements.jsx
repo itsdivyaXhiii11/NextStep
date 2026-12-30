@@ -126,13 +126,13 @@ export default function CoordPlacements() {
     },
     {
       key: 'placements', label: 'Placements', value: s.placements, icon: Building2,
-      color: 'text-indigo-600 bg-indigo-50',
+      color: 'text-role-student bg-role-student-container',
       active: filters.category === 'Placement' && !filters.status && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, category: 'Placement' }),
     },
     {
       key: 'internships', label: 'Internships', value: s.internships, icon: GraduationCap,
-      color: 'text-teal-600 bg-teal-50',
+      color: 'text-role-coordinator bg-role-coordinator-container',
       active: filters.category === 'Internship' && !filters.status && !filters.batch,
       onClick: () => setFilters({ ...EMPTY_FILTERS, category: 'Internship' }),
     },
@@ -166,36 +166,36 @@ export default function CoordPlacements() {
 
   return (
     <Layout navItems={COORDINATOR_NAV} title="Placements & Internships">
-      <div className="space-y-5">
+      <div className="flex flex-col gap-gutter-lg">
 
         {/* Hero */}
-        <div className="card p-5 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-500 text-white flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-          <div>
-            <p className="text-emerald-100 text-sm mb-1">Placement & Internship Cell</p>
-            <h2 className="font-display text-2xl font-semibold">Every offer in one centered view</h2>
-            <p className="text-emerald-50/90 text-sm mt-1 max-w-2xl">
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col sm:flex-row sm:items-center gap-gutter-md justify-between">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <span className="font-label text-label-sm text-role-coordinator">Placement &amp; Internship Cell</span>
+            <h2 className="font-headline text-headline-md text-light-on-surface">Every offer in one centered view</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant max-w-2xl">
               Company-wise and student-wise counts, verification status and all offer letters with PDF previews.
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white/15 border border-white/20 rounded-lg px-2.5 py-1 mt-2.5">
-              <ShieldCheck size={12} />
+            <div className="inline-flex items-center gap-1.5 font-label text-label-sm bg-role-coordinator-container text-role-coordinator rounded-full px-2.5 py-0.5 mt-1 w-fit">
+              <ShieldCheck size={13} />
               {scope?.department || 'Your department'} only{scope?.branches?.length ? ` · ${scope.branches.join(', ')}` : ''}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-gutter-sm shrink-0 flex-wrap">
             {s.pending > 0 && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/15 border border-white/20 rounded-xl px-3 py-2">
-                <Clock size={13} /> {s.pending} pending
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-status-pending-container text-status-pending font-label text-label-sm">
+                <Clock size={14} /> {s.pending} pending
               </span>
             )}
             <button
               type="button"
               onClick={() => loadOffers(false)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white text-emerald-700 px-3.5 py-2 rounded-xl hover:bg-emerald-50 transition-colors"
+              className="btn-primary"
             >
-              <RefreshCw size={13} /> Refresh
+              <RefreshCw size={16} /> Refresh
             </button>
           </div>
-        </div>
+        </section>
 
         {/* Stats — clickable filters */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -209,7 +209,7 @@ export default function CoordPlacements() {
                 onClick={card.onClick}
                 className={`card p-4 text-left transition-all ${clickable ? 'hover:border-primary/35 hover:shadow-sm cursor-pointer' : ''} ${card.active ? 'ring-2 ring-primary border-primary' : ''}`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>
+                <div className={`w-9 h-9 rounded flex items-center justify-center mb-3 ${card.color}`}>
                   <card.icon size={17} />
                 </div>
                 <p className="text-2xl font-display font-semibold text-gray-900">{card.value}</p>
@@ -319,7 +319,7 @@ export default function CoordPlacements() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded-xl px-3 py-2.5 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded px-3 py-2.5 whitespace-nowrap"
               >
                 <X size={13} /> Clear filters
               </button>
@@ -384,7 +384,7 @@ export default function CoordPlacements() {
                         <tr key={offer.id} className="border-t border-slate-50 hover:bg-slate-50/70 align-top">
                           <td className="px-5 py-3.5">
                             <div className="flex items-start gap-2.5">
-                              <div className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center text-xs font-semibold shrink-0">
+                              <div className="w-8 h-8 rounded bg-primary-soft text-primary flex items-center justify-center text-xs font-semibold shrink-0">
                                 {(offer.student?.name || 'S').split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase()}
                               </div>
                               <div className="min-w-0">
@@ -428,7 +428,7 @@ export default function CoordPlacements() {
                               <button
                                 type="button"
                                 onClick={() => setPreviewOffer(offer)}
-                                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl transition-colors whitespace-nowrap ${
+                                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded transition-colors whitespace-nowrap ${
                                   offer.status === 'pending'
                                     ? 'bg-primary text-white hover:bg-primary-dark'
                                     : 'border border-primary/25 text-primary bg-primary-soft/60 hover:bg-primary-soft'
@@ -443,7 +443,7 @@ export default function CoordPlacements() {
                                 disabled={downloading === offer.id || !offer.has_offer_letter}
                                 title="Download offer letter PDF"
                                 aria-label={`Download offer letter for ${offer.student?.name || 'student'}`}
-                                className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-primary hover:border-primary/30 transition-colors disabled:opacity-40"
+                                className="p-2 rounded border border-slate-200 text-slate-500 hover:text-primary hover:border-primary/30 transition-colors disabled:opacity-40"
                               >
                                 {downloading === offer.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                               </button>

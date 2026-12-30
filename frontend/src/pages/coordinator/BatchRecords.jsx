@@ -127,7 +127,7 @@ function StatCard({ icon: Icon, label, value, hint, accent = 'text-primary bg-pr
           <p className="font-display text-2xl font-semibold text-slate-900 mt-1">{value}</p>
           {hint && <p className="text-[11px] text-slate-400 mt-0.5">{hint}</p>}
         </div>
-        <span className={`p-2 rounded-xl ${accent}`}><Icon size={16} /></span>
+        <span className={`p-2 rounded ${accent}`}><Icon size={16} /></span>
       </div>
     </div>
   )
@@ -312,73 +312,70 @@ export default function BatchRecords() {
     <Layout navItems={COORDINATOR_NAV} title="Batch Records">
       <div className="space-y-4">
         {/* Header + batch scope */}
-        <div className="card p-5 bg-gradient-to-r from-slate-900 via-primary to-indigo-500 text-white overflow-hidden relative">
-          <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
-          <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-white/70 font-semibold">
-                <FolderArchive size={13} /> Department + batch scoped
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-[0.14em] text-role-coordinator">
+              <FolderArchive size={14} /> Department + batch scoped
+            </span>
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              {scope?.department || 'Department'} · {batch ? batchLabel(batch) : 'All batches'}
+            </h2>
+            <p className="font-body text-body-md text-light-on-surface-variant max-w-2xl">
+              All LOR, placement and internship records for this batch. Only students in your department and the selected batch are included.
+            </p>
+            {scope?.branches?.length ? (
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {scope.branches.map(b => (
+                  <span key={b} className="bg-role-coordinator-container text-role-coordinator font-label text-label-sm px-2.5 py-0.5 rounded-full">{b}</span>
+                ))}
               </div>
-              <h2 className="font-display text-2xl font-semibold mt-1">
-                {scope?.department || 'Department'} · {batch ? batchLabel(batch) : 'All batches'}
-              </h2>
-              <p className="text-xs text-white/75 mt-1 max-w-2xl">
-                All LOR, placement and internship records for this batch. Only students in your department and the selected batch are included.
-              </p>
-              {scope?.branches?.length ? (
-                <div className="flex flex-wrap gap-1.5 mt-2.5">
-                  {scope.branches.map(b => (
-                    <span key={b} className="text-[11px] font-semibold bg-white/15 border border-white/20 px-2 py-0.5 rounded-full">{b}</span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div>
-                <label htmlFor="batch-select" className="block text-[10px] uppercase tracking-wide text-white/65 mb-1">Batch</label>
-                <select
-                  id="batch-select"
-                  value={batch}
-                  onChange={e => setBatch(e.target.value)}
-                  className="bg-white text-slate-900 text-sm font-semibold rounded-xl px-3 py-2 min-w-[150px] outline-none focus:ring-2 focus:ring-white/60"
-                  disabled={loading && !availableBatches.length}
-                >
-                  {!availableBatches.length && <option value="">No batches</option>}
-                  {availableBatches.map(y => (
-                    <option key={y} value={y}>{batchLabel(y)}</option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                onClick={downloadZip}
-                disabled={zipLoading || !visibleData?.batch}
-                className="mt-[18px] inline-flex items-center gap-1.5 bg-white text-primary text-xs font-semibold px-3 py-2 rounded-xl hover:bg-white/90 transition-colors disabled:opacity-50"
-              >
-                {zipLoading ? <Loader2 size={14} className="animate-spin" /> : <FileArchive size={14} />}
-                Download LOR ZIP
-              </button>
-              <button
-                type="button"
-                onClick={downloadCsv}
-                disabled={!visibleData?.batch}
-                className="mt-[18px] inline-flex items-center gap-1.5 bg-white/15 border border-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl hover:bg-white/20 transition-colors disabled:opacity-50"
-              >
-                <Download size={14} /> Download data CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => setRefreshKey(k => k + 1)}
-                disabled={loading}
-                className="mt-[18px] p-2 rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 transition-colors disabled:opacity-50"
-                aria-label="Refresh batch records"
-              >
-                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              </button>
-            </div>
+            ) : null}
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-end gap-gutter-sm">
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="batch-select" className="font-label text-label-sm text-light-on-surface-variant">Batch</label>
+              <select
+                id="batch-select"
+                value={batch}
+                onChange={e => setBatch(e.target.value)}
+                className="form-select min-w-[150px] font-mono text-mono-md"
+                disabled={loading && !availableBatches.length}
+              >
+                {!availableBatches.length && <option value="">No batches</option>}
+                {availableBatches.map(y => (
+                  <option key={y} value={y}>{batchLabel(y)}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={downloadZip}
+              disabled={zipLoading || !visibleData?.batch}
+              className="btn-primary disabled:opacity-50"
+            >
+              {zipLoading ? <Loader2 size={15} className="animate-spin" /> : <FileArchive size={15} />}
+              Download LOR ZIP
+            </button>
+            <button
+              type="button"
+              onClick={downloadCsv}
+              disabled={!visibleData?.batch}
+              className="btn-ghost disabled:opacity-50"
+            >
+              <Download size={15} /> Download data CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => setRefreshKey(k => k + 1)}
+              disabled={loading}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors disabled:opacity-50"
+              aria-label="Refresh batch records"
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </section>
 
         {loadError && (
           <div className="card p-5 text-center border border-rose-100 bg-rose-50/50">
@@ -412,7 +409,7 @@ export default function BatchRecords() {
               <StatCard
                 icon={FileText} label="LOR Requests" value={counts.lorTotal ?? 0}
                 hint={`${counts.lorApproved ?? 0} approved · ${counts.lorPending ?? 0} pending`}
-                accent="text-indigo-600 bg-indigo-50"
+                accent="text-role-student bg-role-student-container"
               />
               <StatCard
                 icon={Briefcase} label="Placements" value={counts.placements ?? 0}
@@ -432,7 +429,7 @@ export default function BatchRecords() {
               <StatCard
                 icon={ShieldCheck} label="Admission Proofs" value={counts.admissionDocs ?? 0}
                 hint="documents submitted"
-                accent="text-violet-600 bg-violet-50"
+                accent="text-role-faculty bg-role-faculty-container"
               />
             </div>
 
@@ -448,7 +445,7 @@ export default function BatchRecords() {
                         key={t.id}
                         type="button"
                         onClick={() => setTab(t.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-semibold transition-colors ${
                           active ? 'bg-primary text-white shadow-glow' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                         }`}
                       >
@@ -562,7 +559,7 @@ export default function BatchRecords() {
                             type="button"
                             onClick={() => handleDownloadLor(l)}
                             disabled={downloadingKey === `lor:${l.id}`}
-                            className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg font-semibold hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                            className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-sm font-semibold hover:bg-emerald-100 transition-colors disabled:opacity-50"
                           >
                             {downloadingKey === `lor:${l.id}`
                               ? <Loader2 size={11} className="animate-spin" />
@@ -582,7 +579,7 @@ export default function BatchRecords() {
                         ['Approved / Decided', shortDate(l.approved_at || l.decision_at)],
                         ['Deadline', shortDate(l.deadline)],
                       ].filter(([, v]) => v).map(([label, value]) => (
-                        <div key={label} className="bg-slate-50 rounded-xl px-3 py-2">
+                        <div key={label} className="bg-slate-50 rounded px-3 py-2">
                           <p className="text-[10px] uppercase tracking-wide text-slate-400">{label}</p>
                           <p className="text-xs font-medium text-slate-800 mt-0.5 break-words">{value}</p>
                         </div>
@@ -592,13 +589,13 @@ export default function BatchRecords() {
                     {(l.additional_info || l.faculty_remarks) && (
                       <div className="grid sm:grid-cols-2 gap-2.5 mt-2.5 text-xs">
                         {l.additional_info && (
-                          <div className="bg-slate-50 rounded-xl px-3 py-2">
+                          <div className="bg-slate-50 rounded px-3 py-2">
                             <p className="text-[10px] uppercase tracking-wide text-slate-400">Additional information</p>
                             <p className="text-slate-700 mt-0.5 whitespace-pre-wrap break-words">{l.additional_info}</p>
                           </div>
                         )}
                         {l.faculty_remarks && (
-                          <div className="bg-slate-50 rounded-xl px-3 py-2">
+                          <div className="bg-slate-50 rounded px-3 py-2">
                             <p className="text-[10px] uppercase tracking-wide text-slate-400">Faculty remarks</p>
                             <p className="text-slate-700 mt-0.5 italic whitespace-pre-wrap break-words">"{l.faculty_remarks}"</p>
                           </div>
@@ -616,7 +613,7 @@ export default function BatchRecords() {
                           {DOC_KINDS.map(({ kind, label, icon: Icon }) => {
                             const doc = l.documents?.[kind]
                             return (
-                              <div key={kind} className={`rounded-2xl border px-3.5 py-3 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+                              <div key={kind} className={`rounded border px-3.5 py-3 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
                                 <div className="flex items-center gap-2">
                                   <Icon size={14} className={doc ? 'text-emerald-600' : 'text-slate-400'} />
                                   <p className="text-xs font-semibold text-slate-700">{label}</p>
@@ -640,7 +637,7 @@ export default function BatchRecords() {
                                       <button
                                         type="button"
                                         onClick={() => setPreview({ request: l, kind })}
-                                        className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium hover:bg-emerald-100 transition-colors"
+                                        className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-sm font-medium hover:bg-emerald-100 transition-colors"
                                       >
                                         <Eye size={10} /> Preview
                                       </button>
@@ -648,7 +645,7 @@ export default function BatchRecords() {
                                         type="button"
                                         onClick={() => handleDownloadDoc(l, kind)}
                                         disabled={downloadingKey === `doc:${l.id}:${kind}`}
-                                        className="text-[11px] inline-flex items-center gap-1 text-slate-700 bg-white border border-slate-200 px-2 py-1 rounded-lg font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
+                                        className="text-[11px] inline-flex items-center gap-1 text-slate-700 bg-white border border-slate-200 px-2 py-1 rounded-sm font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
                                       >
                                         {downloadingKey === `doc:${l.id}:${kind}`
                                           ? <Loader2 size={10} className="animate-spin" />
@@ -659,7 +656,7 @@ export default function BatchRecords() {
                                   <button
                                     type="button"
                                     onClick={() => setDocModal({ request: l, kind })}
-                                    className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
+                                    className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-sm hover:bg-primary-soft transition-colors"
                                   >
                                     <Upload size={10} /> {doc ? 'Replace on behalf' : 'Upload on behalf'}
                                   </button>
@@ -703,7 +700,7 @@ export default function BatchRecords() {
                             </td>
                             <td className="px-4 py-3">
                               <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                p.category === 'Internship' ? 'bg-sky-50 text-sky-700' : 'bg-indigo-50 text-indigo-700'
+                                p.category === 'Internship' ? 'bg-light-surface-container-low text-light-primary' : 'bg-role-student-container text-role-student'
                               }`}>{p.category || '—'}</span>
                             </td>
                             <td className="px-4 py-3">
@@ -730,7 +727,7 @@ export default function BatchRecords() {
                                 <button
                                   type="button"
                                   onClick={() => setActiveOffer(p)}
-                                  className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary bg-primary-soft px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
+                                  className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary bg-primary-soft px-2.5 py-1.5 rounded-sm hover:bg-primary/10 transition-colors"
                                 >
                                   <Eye size={11} /> View offer
                                 </button>

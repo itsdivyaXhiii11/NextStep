@@ -87,7 +87,7 @@ export default function CoordReports() {
             <h3 className="font-display font-semibold text-gray-900 flex items-center gap-2">
               <Filter size={15} /> Filter Report
             </h3>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary bg-primary-soft px-2.5 py-1 rounded-lg">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary bg-primary-soft px-2.5 py-1 rounded-sm">
               <ShieldCheck size={12} />
               {scopeLoading
                 ? 'Loading department scope…'

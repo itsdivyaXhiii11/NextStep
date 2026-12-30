@@ -24,35 +24,56 @@ export default function LorActivityTimeline({ request }) {
     return () => { cancelled = true }
   }, [request.id, request.status, hardCopyTime, admissionTime, attempt])
 
-  if (state === 'loading') return <p className="text-xs text-gray-500">Loading activity…</p>
-  if (state === 'error') return (
-    <p className="text-xs text-gray-500">Activity history is unavailable.{' '}
-      <button type="button" className="text-primary underline" onClick={() => setAttempt(n => n + 1)}>Retry</button>
-    </p>
-  )
+  if (state === 'loading') {
+    return <p className="font-body text-body-md text-light-on-surface-variant">Loading activity…</p>
+  }
+  if (state === 'error') {
+    return (
+      <p className="font-body text-body-md text-light-on-surface-variant">
+        Activity history is unavailable.{' '}
+        <button type="button" className="text-light-primary underline" onClick={() => setAttempt(n => n + 1)}>
+          Retry
+        </button>
+      </p>
+    )
+  }
 
   return (
-    <ol className="space-y-2.5" aria-label="LOR activity history">
+    <ol className="flex flex-col gap-2.5" aria-label="LOR activity history">
       {events.map(event => {
         const Icon = event.event_type === 'rejected' ? XCircle : event.event_type === 'withdrawn' ? Ban : CheckCircle
-        const color = event.event_type === 'rejected' ? 'text-red-600 bg-red-50'
-          : event.event_type === 'changes_requested' ? 'text-amber-600 bg-amber-50'
-          : 'text-emerald-600 bg-emerald-50'
+        const tone = event.event_type === 'rejected'
+          ? 'bg-status-rejected-container text-status-rejected'
+          : event.event_type === 'changes_requested'
+            ? 'bg-status-pending-container text-status-pending'
+            : event.event_type === 'withdrawn'
+              ? 'bg-light-surface-container-high text-light-on-surface-variant'
+              : 'bg-status-approved-container text-status-approved'
         return (
           <li key={event.id} className="flex items-start gap-2.5">
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${color}`}><Icon size={12} /></span>
-            <div>
-              <p className="text-xs font-medium text-gray-700">{ACTIVITY_LABELS[event.event_type] || 'Request updated'}</p>
-              <time dateTime={event.occurred_at} className="text-[11px] text-gray-400">
-                {new Date(event.occurred_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${tone}`}>
+              <Icon size={12} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-body text-body-md text-light-on-surface">
+                {ACTIVITY_LABELS[event.event_type] || 'Request updated'}
+              </p>
+              <time dateTime={event.occurred_at} className="font-mono text-[11px] text-light-on-surface-variant">
+                {new Date(event.occurred_at).toLocaleString('en-IN', {
+                  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+                })}
               </time>
             </div>
           </li>
         )
       })}
-      {!events.length && <li className="text-xs text-gray-500">No activity has been recorded yet.</li>}
+      {!events.length && (
+        <li className="font-body text-body-md text-light-on-surface-variant">No activity has been recorded yet.</li>
+      )}
       {request.status === 'pending' && (
-        <li className="flex items-center gap-2.5 text-xs text-amber-700"><Clock size={16} /> Awaiting faculty review</li>
+        <li className="flex items-center gap-2.5 font-body text-body-md text-status-pending">
+          <Clock size={16} /> Awaiting faculty review
+        </li>
       )}
     </ol>
   )

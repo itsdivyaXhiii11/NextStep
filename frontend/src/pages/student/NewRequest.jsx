@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Briefcase, Upload, X, ArrowRight, Loader2, Info } from 'lucide-react'
+import {
+  LayoutDashboard, PlusCircle, List, User, Briefcase, ArrowRight, Loader2, Info,
+  FileUp, FileText, X,
+} from 'lucide-react'
 import Layout from '../../components/Layout'
 import FacultyPicker from '../../components/FacultyPicker'
 import { useAuth } from '../../context/AuthContext'
@@ -8,11 +11,11 @@ import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
 const NAV = [
-  { to: '/student',            label: 'Dashboard',              icon: LayoutDashboard },
-  { to: '/student/new',        label: 'New Request',            icon: PlusCircle },
-  { to: '/student/requests',   label: 'My Requests',            icon: List },
+  { to: '/student',            label: 'Dashboard',               icon: LayoutDashboard },
+  { to: '/student/new',        label: 'New Request',             icon: PlusCircle },
+  { to: '/student/requests',   label: 'My Requests',             icon: List },
   { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/student/profile',    label: 'Profile',                icon: User },
+  { to: '/student/profile',    label: 'Profile',                 icon: User },
 ]
 
 const ALLOWED_EXTS = ['pdf', 'doc', 'docx']
@@ -25,25 +28,40 @@ function validateFile(file) {
   return null
 }
 
+const NEXT_STEPS = [
+  { title: 'Faculty review', desc: 'Assigned faculty review your SOP, resume, and deadline.' },
+  { title: 'Approval & signing', desc: 'Once approved, the official letterhead PDF is generated.' },
+  { title: 'Download & outcome', desc: 'Download your PDF in My Requests and log admit results later.' },
+]
+
 // Defined at module level so its identity is stable and the file input
 // is never remounted when the parent form re-renders on keystrokes.
-function FileInput({ label, file, setFile, accept = '.pdf,.doc,.docx' }) {
+function FileInput({ label, hint, file, setFile, accept = '.pdf,.doc,.docx' }) {
   return (
-    <div>
-      <label className="form-label">{label} <span className="text-gray-400 font-normal">(optional · PDF/DOC/DOCX · max 5 MB)</span></label>
+    <div className="flex flex-col gap-gutter-xs">
+      <span className="font-label text-label-lg text-light-on-surface">{label}</span>
       {file ? (
-        <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-xl">
-          <Upload size={14} className="text-primary" />
-          <span className="text-sm text-primary flex-1 truncate">{file.name}</span>
-          <button type="button" onClick={() => setFile(null)} className="text-primary/60 hover:text-primary"><X size={14} /></button>
+        <div className="flex items-center gap-gutter-sm px-gutter-md min-h-[64px] rounded-sm border border-light-outline-variant bg-light-surface-container-low">
+          <FileText size={20} className="text-light-primary shrink-0" />
+          <span className="font-body text-body-md text-light-on-surface flex-1 truncate">{file.name}</span>
+          <button
+            type="button"
+            onClick={() => setFile(null)}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:text-status-rejected hover:bg-light-surface-container transition-colors"
+            aria-label={`Remove ${label}`}
+          >
+            <X size={16} />
+          </button>
         </div>
       ) : (
-        <label className="flex items-center gap-2 p-3 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-primary/40 transition-colors group">
-          <Upload size={14} className="text-gray-400 group-hover:text-primary transition-colors" />
-          <span className="text-sm text-gray-400 group-hover:text-primary transition-colors">Click to upload {label}</span>
+        <label className="cursor-pointer min-h-[64px] rounded-sm border border-dashed border-light-outline-variant bg-light-surface-container-low/50 hover:border-light-primary px-gutter-md py-gutter-md flex items-center gap-gutter-sm transition-colors duration-state-change">
+          <FileUp size={20} className="text-light-primary shrink-0" />
+          <span className="font-body text-body-md text-light-on-surface-variant truncate">
+            {hint || `Upload ${label}`}
+          </span>
           <input
             type="file"
-            className="hidden"
+            className="sr-only"
             accept={accept}
             onChange={e => {
               const f = e.target.files?.[0]
@@ -84,8 +102,6 @@ export default function StudentNewRequest() {
     if (k === 'faculty_id' && v === f.faculty_id_2) next.faculty_id_2 = ''
     return next
   })
-
-  const selectedCount = [form.faculty_id, form.faculty_id_2].filter(Boolean).length
 
   useEffect(() => {
     let cancelled = false
@@ -134,35 +150,38 @@ export default function StudentNewRequest() {
 
   return (
     <Layout navItems={NAV} title="New LOR Request">
-      <div className="max-w-xl space-y-4">
-        <p className="text-sm text-gray-500">Fill in the details below. Your selected faculty members will be notified immediately.</p>
+      <div className="flex flex-col gap-gutter-lg">
 
-        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-          <div className="flex items-start gap-2.5">
-            <Briefcase size={16} className="text-emerald-700 mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-emerald-900">Placement or Internship offer?</p>
-              <p className="text-xs text-emerald-700/80 mt-0.5">No faculty LOR is needed. Submit your offer letter directly to the Placement &amp; Internship Cell.</p>
-            </div>
-          </div>
-          <Link to="/student/placements" className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shrink-0">
-            Open section <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        <form onSubmit={handleSubmit} className="card p-6 space-y-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="form-label mb-0">Choose faculty members <span className="text-rose-400">*</span></p>
-                <p className="text-xs text-slate-500 mt-1">Select at least one faculty member. You can add a second faculty member to the same request.</p>
-              </div>
-              <span className="text-[11px] font-semibold text-primary bg-primary-soft px-2.5 py-1 rounded-full shrink-0">
-                {selectedCount} / 2 selected
+        {/* Intro + placement redirect banner */}
+        <div className="flex flex-col gap-gutter-md">
+          <p className="font-body text-body-md text-light-on-surface-variant">
+            Request an official faculty recommendation letter for higher studies, research, or academic grants.
+          </p>
+          <div className="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <Info size={18} className="text-role-coordinator shrink-0" />
+              <span className="font-body text-body-md text-light-on-surface">
+                Submitting a placement or internship offer? No faculty LOR is needed.
               </span>
             </div>
+            <Link
+              to="/student/placements"
+              className="inline-flex items-center gap-1 font-label text-label-lg text-role-coordinator hover:underline shrink-0"
+            >
+              <span>Go to Placements</span>
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
 
-            <div>
+        {/* Form left, next steps right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <form
+            onSubmit={handleSubmit}
+            className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md"
+          >
+            {/* Faculty pickers */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <FacultyPicker
                 label="Faculty 1"
                 required
@@ -172,12 +191,9 @@ export default function StudentNewRequest() {
                 loading={facultyLoading}
                 error={facultyError}
                 studentBranch={user?.branch || ''}
-                placeholder="Search and choose first faculty member…"
-                helperText="Recommended faculty for your branch appear first; search or switch department anytime."
+                placeholder="Select first faculty"
+                helperText="Recommended faculty for your branch appear first."
               />
-            </div>
-
-            <div>
               <FacultyPicker
                 label="Faculty 2 (optional)"
                 faculty={faculty}
@@ -189,70 +205,152 @@ export default function StudentNewRequest() {
                 loading={facultyLoading}
                 error={facultyError}
                 studentBranch={user?.branch || ''}
-                placeholder={form.faculty_id ? 'Search and choose second faculty member…' : 'Select Faculty 1 first'}
+                placeholder={form.faculty_id ? 'Select second faculty' : 'Select Faculty 1 first'}
                 helperText={form.faculty_id
                   ? 'Leave blank if you only need one recommendation letter.'
                   : 'Choose Faculty 1 first to add a second recommender.'}
               />
             </div>
-          </div>
 
-          <div>
-            <label className="form-label">Purpose <span className="text-red-400">*</span></label>
-            <select className="form-select" value={form.purpose} onChange={e => set('purpose', e.target.value)} required>
-              <option value="">Select purpose…</option>
-              <option>Higher Studies Abroad</option>
-              <option>Higher Studies in India</option>
-              <option>Research Program</option>
-              <option>Research Paper</option>
-              <option>IEEE Program</option>
-            </select>
-            <p className="text-[11px] text-slate-400 mt-1.5">Faculty LORs are available for higher studies, research programs, research papers and IEEE programs.</p>
-          </div>
-
-          <div>
-            <label className="form-label">Institution Name</label>
-            <input className="form-input" placeholder="e.g. University of Toronto" value={form.institution_name}
-              onChange={e => set('institution_name', e.target.value)} />
-          </div>
-
-          <div>
-            <label className="form-label">Program / Position</label>
-            <input className="form-input" placeholder="e.g. M.Tech Computer Science" value={form.program_name}
-              onChange={e => set('program_name', e.target.value)} />
-          </div>
-
-          <div>
-            <label className="form-label">Deadline</label>
-            <input type="date" className="form-input" value={form.deadline}
-              onChange={e => set('deadline', e.target.value)}
-              min={new Date().toISOString().split('T')[0]} />
-          </div>
-
-          <div>
-            <label className="form-label">Additional Information</label>
-            <textarea className="form-input resize-none" rows={3}
-              placeholder="Any specific points you'd like your faculty to mention…"
-              value={form.additional_info} onChange={e => set('additional_info', e.target.value)} />
-          </div>
-
-          <FileInput label="Statement of Purpose (SOP)" file={sop} setFile={setSop} />
-          <FileInput label="Resume / CV" file={resume} setFile={setResume} />
-
-          {slowHint && (
-            <div className="flex items-start gap-2 rounded-2xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-3 text-xs text-sky-800" role="status" aria-live="polite">
-              <Info size={14} className="mt-0.5 shrink-0 text-sky-600" />
-              <span>Still submitting — the server may be waking up. Your request is on its way; please keep this page open.</span>
+            {/* Purpose & deadline */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="purpose" className="font-label text-label-lg text-light-on-surface">
+                  Purpose <span className="text-status-rejected">*</span>
+                </label>
+                <select
+                  id="purpose"
+                  className="form-select"
+                  value={form.purpose}
+                  onChange={e => set('purpose', e.target.value)}
+                  required
+                >
+                  <option value="">Select purpose…</option>
+                  <option>Higher Studies Abroad</option>
+                  <option>Higher Studies in India</option>
+                  <option>Research Program</option>
+                  <option>Research Paper</option>
+                  <option>IEEE Program</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="deadline" className="font-label text-label-lg text-light-on-surface">
+                  Deadline <span className="text-status-rejected">*</span>
+                </label>
+                <input
+                  id="deadline"
+                  type="date"
+                  className="form-input font-mono text-mono-md"
+                  value={form.deadline}
+                  onChange={e => set('deadline', e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                  required
+                />
+              </div>
             </div>
-          )}
 
-          <div className="pt-2 flex gap-3">
-            <button type="button" onClick={() => navigate('/student')} disabled={loading} className="btn-ghost flex-1 disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
-              {loading ? <><Loader2 size={15} className="animate-spin" /> Submitting…</> : 'Submit Request'}
-            </button>
-          </div>
-        </form>
+            {/* Institution & program */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="institution" className="font-label text-label-lg text-light-on-surface">
+                  Institution Name
+                </label>
+                <input
+                  id="institution"
+                  className="form-input"
+                  placeholder="e.g. University of Toronto"
+                  value={form.institution_name}
+                  onChange={e => set('institution_name', e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="program" className="font-label text-label-lg text-light-on-surface">
+                  Program / Position
+                </label>
+                <input
+                  id="program"
+                  className="form-input"
+                  placeholder="e.g. M.Sc. Computer Science"
+                  value={form.program_name}
+                  onChange={e => set('program_name', e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Additional information */}
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="additional-info" className="font-label text-label-lg text-light-on-surface">
+                Additional Information
+              </label>
+              <textarea
+                id="additional-info"
+                className="form-input resize-none"
+                rows={3}
+                placeholder="Mention key projects, courses taken with the faculty, or portal submission instructions."
+                value={form.additional_info}
+                onChange={e => set('additional_info', e.target.value)}
+              />
+            </div>
+
+            {/* Uploads */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <FileInput
+                label="SOP (PDF / DOC / DOCX)"
+                hint="Upload SOP"
+                file={sop}
+                setFile={setSop}
+              />
+              <FileInput
+                label="Resume (PDF / DOC / DOCX)"
+                hint="Upload Resume"
+                file={resume}
+                setFile={setResume}
+              />
+            </div>
+
+            {slowHint && (
+              <div className="flex items-start gap-2 rounded-sm border border-light-outline-variant bg-light-surface-container-low px-4 py-3 text-light-on-surface" role="status" aria-live="polite">
+                <Info size={15} className="mt-0.5 shrink-0 text-light-primary" />
+                <span className="font-body text-body-md text-light-on-surface-variant">
+                  Still submitting — the server may be waking up. Your request is on its way; please keep this page open.
+                </span>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="pt-gutter-md border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => navigate('/student')}
+                disabled={loading}
+                className="btn-ghost disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={loading} className="btn-primary">
+                {loading ? <><Loader2 size={15} className="animate-spin" /> Submitting…</> : 'Submit Request'}
+              </button>
+            </div>
+          </form>
+
+          {/* What happens next */}
+          <aside className="lg:col-span-4 bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 className="font-title text-title-md text-light-on-surface">What happens next</h2>
+            <ol className="flex flex-col gap-gutter-md">
+              {NEXT_STEPS.map((step, index) => (
+                <li key={step.title} className="flex items-start gap-gutter-sm">
+                  <span className="w-6 h-6 rounded-full bg-role-student-container text-role-student font-mono text-mono-md flex items-center justify-center shrink-0 tabular-nums">
+                    {index + 1}
+                  </span>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-label-lg text-light-on-surface">{step.title}</span>
+                    <span className="font-body text-body-md text-light-on-surface-variant">{step.desc}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
       </div>
     </Layout>
   )

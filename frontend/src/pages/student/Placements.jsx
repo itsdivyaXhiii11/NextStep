@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, PlusCircle, List, User, Briefcase, MapPin,
-  Upload, X, Loader2, Eye, Download, Ban, CheckCircle, Clock, XCircle,
-  FileText, Wallet, CalendarDays, Plus,
+  Upload, X, Loader2, Eye, Download, Ban, FileText, Plus, Search,
 } from 'lucide-react'
 import Layout from '../../components/Layout'
 import OfferLetterModal, {
@@ -12,14 +11,21 @@ import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
 const NAV = [
-  { to: '/student',            label: 'Dashboard',             icon: LayoutDashboard },
-  { to: '/student/new',        label: 'New Request',           icon: PlusCircle },
-  { to: '/student/requests',   label: 'My Requests',           icon: List },
+  { to: '/student',            label: 'Dashboard',               icon: LayoutDashboard },
+  { to: '/student/new',        label: 'New Request',             icon: PlusCircle },
+  { to: '/student/requests',   label: 'My Requests',             icon: List },
   { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/student/profile',    label: 'Profile',               icon: User },
+  { to: '/student/profile',    label: 'Profile',                 icon: User },
 ]
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
+
+const STAT_CARDS = [
+  { filter: '',             label: 'Total Offers',        tone: 'text-light-on-surface',      labelTone: 'text-light-on-surface-variant', activeBorder: 'border-light-primary' },
+  { filter: 'approved',     label: 'Verified',            tone: 'text-status-approved',        labelTone: 'text-status-approved',          activeBorder: 'border-status-approved' },
+  { filter: 'pending',      label: 'Pending verification', tone: 'text-status-pending',         labelTone: 'text-status-pending',           activeBorder: 'border-status-pending' },
+  { filter: 'rejected',     label: 'Needs attention',     tone: 'text-status-rejected',        labelTone: 'text-status-rejected',          activeBorder: 'border-status-rejected' },
+]
 
 function isPdfFile(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase()
@@ -29,6 +35,19 @@ function isPdfFile(file) {
 function filenameFromDisposition(disposition, fallback) {
   const match = /filename="([^"]+)"/i.exec(disposition || '')
   return match?.[1] || fallback
+}
+
+function statusNote(offer) {
+  if (offer.status === 'approved') {
+    return offer.remarks
+      ? `Placement Cell: ${offer.remarks}`
+      : 'Placement Cell: Verified against submitted offer letter.'
+  }
+  if (offer.status === 'rejected') {
+    return offer.remarks ? `Placement Cell: ${offer.remarks}` : 'Placement Cell: Needs attention.'
+  }
+  if (offer.status === 'withdrawn') return 'Withdrawn from consideration.'
+  return offer.remarks ? `Placement Cell: ${offer.remarks}` : 'Queued for Placement Cell review.'
 }
 
 function OfferFormModal({ onClose, onSubmitted }) {
@@ -74,31 +93,39 @@ function OfferFormModal({ onClose, onSubmitted }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5">
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-2xl">
+        <div className="flex items-start justify-between gap-4 px-gutter-lg py-gutter-md border-b border-light-outline-variant sticky top-0 bg-light-surface-container-lowest z-10">
           <div>
-            <h3 className="font-display text-lg font-semibold text-slate-900">Submit an offer</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Placement & Internship Cell · no faculty approval needed</p>
+            <h3 className="font-headline text-headline-md text-light-on-surface">Submit an offer</h3>
+            <p className="font-body text-body-md text-light-on-surface-variant mt-0.5">
+              Placement &amp; Internship Cell · no faculty approval needed
+            </p>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors"
+            aria-label="Close"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div>
-            <label className="form-label">Offer type <span className="text-rose-400">*</span></label>
-            <div className="grid grid-cols-2 gap-2.5">
+        <form onSubmit={handleSubmit} className="p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="form-label">Offer type <span className="text-status-rejected">*</span></label>
+            <div className="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant">
               {['Placement', 'Internship'].map(cat => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => set('category', cat)}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl border text-sm font-semibold transition-all
-                    ${form.category === cat
-                      ? 'bg-primary text-white border-primary shadow-glow'
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-primary/40 hover:text-primary'}`}
+                  className={`flex items-center justify-center gap-2 px-gutter-md py-gutter-sm rounded-sm border font-label text-label-lg transition-colors duration-state-change ${
+                    form.category === cat
+                      ? 'bg-light-surface-container-lowest text-role-student border-light-outline-variant shadow-sm'
+                      : 'border-transparent text-light-on-surface-variant hover:text-light-on-surface'
+                  }`}
                 >
                   {cat}
                 </button>
@@ -106,67 +133,118 @@ function OfferFormModal({ onClose, onSubmitted }) {
             </div>
           </div>
 
-          <div>
-            <label className="form-label">Company name <span className="text-rose-400">*</span></label>
-            <input className="form-input" placeholder="e.g. Infosys" value={form.company}
-              onChange={e => set('company', e.target.value)} required maxLength={200} />
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="form-label" htmlFor="offer-company">Company name <span className="text-status-rejected">*</span></label>
+            <input
+              id="offer-company"
+              className="form-input"
+              placeholder="e.g. Infosys"
+              value={form.company}
+              onChange={e => set('company', e.target.value)}
+              required
+              maxLength={200}
+            />
           </div>
 
-          <div>
-            <label className="form-label">Role / Position <span className="text-rose-400">*</span></label>
-            <input className="form-input" placeholder="e.g. Software Engineer / Data Analyst Intern" value={form.role}
-              onChange={e => set('role', e.target.value)} required maxLength={200} />
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="form-label" htmlFor="offer-role">Role / Position <span className="text-status-rejected">*</span></label>
+            <input
+              id="offer-role"
+              className="form-input"
+              placeholder="e.g. Software Engineer / Data Analyst Intern"
+              value={form.role}
+              onChange={e => set('role', e.target.value)}
+              required
+              maxLength={200}
+            />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="form-label">Location</label>
-              <input className="form-input" placeholder="e.g. Bengaluru" value={form.location}
-                onChange={e => set('location', e.target.value)} maxLength={200} />
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="form-label" htmlFor="offer-location">Location</label>
+              <input
+                id="offer-location"
+                className="form-input"
+                placeholder="e.g. Bengaluru"
+                value={form.location}
+                onChange={e => set('location', e.target.value)}
+                maxLength={200}
+              />
             </div>
             {form.category === 'Placement' ? (
-              <div>
-                <label className="form-label">Annual package (LPA)</label>
-                <input type="number" step="0.01" min="0" max="999.99" className="form-input" placeholder="e.g. 6.5"
-                  value={form.package_lpa} onChange={e => set('package_lpa', e.target.value)} />
+              <div className="flex flex-col gap-gutter-xs">
+                <label className="form-label" htmlFor="offer-package">Annual package (LPA)</label>
+                <input
+                  id="offer-package"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="999.99"
+                  className="form-input font-mono text-mono-md"
+                  placeholder="e.g. 6.5"
+                  value={form.package_lpa}
+                  onChange={e => set('package_lpa', e.target.value)}
+                />
               </div>
             ) : (
-              <div>
-                <label className="form-label">Monthly stipend (INR)</label>
-                <input type="number" step="1" min="0" className="form-input" placeholder="e.g. 15000"
-                  value={form.stipend} onChange={e => set('stipend', e.target.value)} />
+              <div className="flex flex-col gap-gutter-xs">
+                <label className="form-label" htmlFor="offer-stipend">Monthly stipend (INR)</label>
+                <input
+                  id="offer-stipend"
+                  type="number"
+                  step="1"
+                  min="0"
+                  className="form-input font-mono text-mono-md"
+                  placeholder="e.g. 15000"
+                  value={form.stipend}
+                  onChange={e => set('stipend', e.target.value)}
+                />
               </div>
             )}
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="form-label">Offer date</label>
-              <input type="date" className="form-input" value={form.offer_date} onChange={e => set('offer_date', e.target.value)} />
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="form-label" htmlFor="offer-date">Offer date</label>
+              <input
+                id="offer-date"
+                type="date"
+                className="form-input font-mono text-mono-md"
+                value={form.offer_date}
+                onChange={e => set('offer_date', e.target.value)}
+              />
             </div>
-            <div>
-              <label className="form-label">Joining date</label>
-              <input type="date" className="form-input" value={form.joining_date} onChange={e => set('joining_date', e.target.value)} />
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="form-label" htmlFor="offer-joining">Joining date</label>
+              <input
+                id="offer-joining"
+                type="date"
+                className="form-input font-mono text-mono-md"
+                value={form.joining_date}
+                onChange={e => set('joining_date', e.target.value)}
+              />
             </div>
           </div>
 
-          <div>
-            <label className="form-label">Offer letter PDF <span className="text-rose-400">*</span></label>
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="form-label">Offer letter PDF <span className="text-status-rejected">*</span></label>
             {file ? (
-              <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-xl">
-                <FileText size={15} className="text-primary shrink-0" />
-                <span className="text-sm text-primary flex-1 truncate">{file.name}</span>
-                <button type="button" onClick={() => setFile(null)} className="text-primary/60 hover:text-primary" aria-label="Remove file">
-                  <X size={14} />
+              <div className="flex items-center gap-2 p-3 bg-light-surface-container-low border border-light-outline-variant rounded-sm">
+                <FileText size={16} className="text-light-primary shrink-0" />
+                <span className="font-body text-body-md text-light-on-surface flex-1 truncate">{file.name}</span>
+                <button type="button" onClick={() => setFile(null)} className="text-light-on-surface-variant hover:text-light-on-surface" aria-label="Remove file">
+                  <X size={15} />
                 </button>
               </div>
             ) : (
-              <label className="flex items-center gap-2 p-3 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/40 transition-colors group">
-                <Upload size={15} className="text-slate-400 group-hover:text-primary transition-colors" />
-                <span className="text-sm text-slate-400 group-hover:text-primary transition-colors">Click to upload PDF (max 5 MB)</span>
+              <label className="flex items-center gap-2 p-gutter-md min-h-[64px] border border-dashed border-light-outline-variant bg-light-surface-container-low/50 rounded-sm cursor-pointer hover:border-light-primary transition-colors group">
+                <Upload size={18} className="text-light-on-surface-variant group-hover:text-light-primary transition-colors shrink-0" />
+                <span className="font-body text-body-md text-light-on-surface-variant group-hover:text-light-primary transition-colors">
+                  Click to upload PDF (max 5 MB)
+                </span>
                 <input
                   type="file"
-                  className="hidden"
+                  className="sr-only"
                   accept=".pdf,application/pdf"
                   onChange={e => {
                     const f = e.target.files?.[0]
@@ -183,11 +261,19 @@ function OfferFormModal({ onClose, onSubmitted }) {
             )}
           </div>
 
-          <div>
-            <label className="form-label">Notes <span className="font-normal text-slate-400">(optional)</span></label>
-            <textarea className="form-input resize-none" rows={2} maxLength={1000}
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="form-label" htmlFor="offer-notes">
+              Notes <span className="font-body text-body-md text-light-on-surface-variant">(optional)</span>
+            </label>
+            <textarea
+              id="offer-notes"
+              className="form-input resize-none"
+              rows={2}
+              maxLength={1000}
               placeholder="Anything the placement cell should know…"
-              value={form.notes} onChange={e => set('notes', e.target.value)} />
+              value={form.notes}
+              onChange={e => set('notes', e.target.value)}
+            />
           </div>
 
           <div className="flex gap-3 pt-1">
@@ -207,6 +293,7 @@ export default function StudentPlacements() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [filter, setFilter] = useState('')
+  const [search, setSearch] = useState('')
   const [previewOffer, setPreviewOffer] = useState(null)
   const [withdrawing, setWithdrawing] = useState(null)
   const [downloading, setDownloading] = useState(null)
@@ -267,117 +354,165 @@ export default function StudentPlacements() {
   }
 
   const activeOffers = offers.filter(o => o.status !== 'withdrawn')
+  const withdrawnCount = offers.filter(o => o.status === 'withdrawn').length
   const stats = {
-    total: activeOffers.length,
-    verified: activeOffers.filter(o => o.status === 'approved').length,
+    all: activeOffers.length,
+    approved: activeOffers.filter(o => o.status === 'approved').length,
     pending: activeOffers.filter(o => o.status === 'pending').length,
     rejected: activeOffers.filter(o => o.status === 'rejected').length,
   }
-  const visibleOffers = filter ? offers.filter(o => o.status === filter) : offers
+  const query = search.trim().toLowerCase()
+  const visibleOffers = (filter === 'withdrawn' ? offers.filter(o => o.status === 'withdrawn') : activeOffers)
+    .filter(o => !filter || filter === 'withdrawn' || o.status === filter)
+    .filter(o => {
+      if (!query) return true
+      return [o.company, o.role, o.location].some(value => String(value || '').toLowerCase().includes(query))
+    })
 
   return (
     <Layout navItems={NAV} title="Placements & Internships">
-      <div className="space-y-5">
-        <div className="card p-5 bg-gradient-to-r from-emerald-600 to-teal-500 text-white flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-          <div>
-            <p className="text-emerald-100 text-sm mb-1">Placement & Internship Cell</p>
-            <h2 className="font-display text-2xl font-semibold">Your offers, all in one place</h2>
-            <p className="text-emerald-50/90 text-sm mt-1 max-w-2xl">
-              Submit your placement or internship offer letter directly to the placement cell. Faculty LOR approval is not required.
+      <div className="flex flex-col gap-gutter-lg">
+
+        {/* Page hero */}
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <h2 className="font-headline text-headline-md text-light-on-surface">Your offers, all in one place</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant max-w-2xl">
+              Submit your placement or internship offer letter directly to the Placement Cell. Faculty LOR approval is not required.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowForm(true)}
-            className="inline-flex items-center justify-center gap-2 bg-white text-emerald-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-emerald-50 transition-colors shrink-0"
-          >
-            <Plus size={15} /> Submit offer
+          <button type="button" onClick={() => setShowForm(true)} className="btn-primary shrink-0">
+            <Plus size={18} /> Submit Offer
           </button>
-        </div>
+        </section>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { label: 'Total Offers', value: stats.total, icon: Briefcase, color: 'text-primary bg-primary-soft' },
-            { label: 'Verified', value: stats.verified, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50' },
-            { label: 'Pending verification', value: stats.pending, icon: Clock, color: 'text-amber-600 bg-amber-50' },
-            { label: 'Needs attention', value: stats.rejected, icon: XCircle, color: 'text-red-500 bg-red-50' },
-          ].map(card => (
-            <div key={card.label} className="card p-4">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>
-                <card.icon size={17} />
-              </div>
-              <p className="text-2xl font-display font-semibold text-gray-900">{card.value}</p>
-              <p className="text-xs text-gray-500 mt-0.5">{card.label}</p>
-            </div>
-          ))}
-        </div>
+        {/* Filterable stats */}
+        <section aria-label="Offer summary">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            {STAT_CARDS.map(card => {
+              const active = filter === card.filter
+              return (
+                <button
+                  key={card.label}
+                  type="button"
+                  onClick={() => setFilter(card.filter)}
+                  aria-pressed={active}
+                  className={`h-full text-left bg-light-surface-container-lowest rounded p-gutter-md flex flex-col justify-between gap-gutter-xs border transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+                    active ? card.activeBorder : 'border-light-outline-variant hover:border-light-outline'
+                  }`}
+                >
+                  <span className={`font-label text-label-sm ${card.labelTone}`}>{card.label}</span>
+                  <span className={`font-headline text-headline-lg tabular-nums ${card.tone}`}>{stats[card.filter || 'all']}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <FileText size={14} className="text-gray-400" />
-          {[
-            { val: '', label: 'All' },
-            { val: 'pending', label: 'Pending' },
-            { val: 'approved', label: 'Verified' },
-            { val: 'rejected', label: 'Needs attention' },
-            { val: 'withdrawn', label: 'Withdrawn' },
-          ].map(s => (
-            <button
-              key={s.val}
-              type="button"
-              onClick={() => setFilter(s.val)}
-              className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all
-                ${filter === s.val ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-600 hover:border-primary/50'}`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        {/* Subheading, withdrawn filter + search */}
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <h3 className="font-title text-title-md text-light-on-surface">Submitted Offers</h3>
+            {withdrawnCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter(filter === 'withdrawn' ? '' : 'withdrawn')}
+                aria-pressed={filter === 'withdrawn'}
+                className={`px-2.5 py-0.5 rounded-full border font-label text-label-sm tabular-nums transition-colors duration-state-change ${
+                  filter === 'withdrawn'
+                    ? 'bg-light-secondary text-light-on-secondary border-light-secondary'
+                    : 'bg-light-surface-container-lowest text-light-on-surface-variant border-light-outline-variant hover:text-light-on-surface'
+                }`}
+              >
+                Withdrawn ({withdrawnCount})
+              </button>
+            )}
+          </div>
 
+          <div className="relative w-full sm:w-64">
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search company or role"
+              aria-label="Search offers"
+              className="form-input !pl-9"
+            />
+          </div>
+        </section>
+
+        {/* Offer cards */}
         {loading ? (
-          <div className="space-y-3">
-            {[...Array(3)].map((_, i) => <div key={i} className="card p-4 h-28 animate-pulse bg-gray-50" />)}
+          <div className="flex flex-col gap-gutter-md">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-[144px] rounded border border-light-outline-variant bg-light-surface-container-low animate-pulse" />
+            ))}
           </div>
         ) : visibleOffers.length === 0 ? (
-          <div className="card p-10 text-center">
-            <Briefcase size={32} className="text-gray-200 mx-auto mb-2" />
-            <p className="text-gray-500 text-sm font-medium">No {filter ? `${filter} ` : ''}offers yet</p>
-            <p className="text-xs text-gray-400 mt-1">Submit your placement or internship offer letter to get started.</p>
-            <button type="button" onClick={() => setShowForm(true)} className="btn-primary text-sm mt-4 inline-flex items-center gap-1.5">
-              <Plus size={14} /> Submit offer
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded px-gutter-lg py-12 text-center">
+            <Briefcase size={30} className="text-light-outline-variant mx-auto mb-3" />
+            <p className="font-title text-title-md text-light-on-surface">
+              {query || filter ? 'No offers match this view' : 'No offers yet'}
+            </p>
+            <p className="font-body text-body-md text-light-on-surface-variant mt-1">
+              {query || filter
+                ? 'Try clearing the search or choosing a different status.'
+                : 'Submit your placement or internship offer letter to get started.'}
+            </p>
+            <button type="button" onClick={() => setShowForm(true)} className="btn-primary mt-5">
+              <Plus size={16} /> Submit Offer
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <section className="flex flex-col gap-gutter-md" aria-label="Submitted offers">
             {visibleOffers.map(offer => {
               const status = OFFER_STATUS[offer.status] || OFFER_STATUS.pending
+              const statusTone = offer.status === 'approved'
+                ? 'text-status-approved'
+                : offer.status === 'rejected' ? 'text-status-rejected' : 'text-light-on-surface-variant'
               return (
-                <div key={offer.id} className="card p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="badge bg-primary-soft text-primary">{offer.category}</span>
+                <article
+                  key={offer.id}
+                  className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-md">
+                    <div className="flex flex-col gap-gutter-xs min-w-0">
+                      <div className="flex flex-wrap items-center gap-gutter-sm">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                          offer.category === 'Internship'
+                            ? 'bg-role-student-container text-role-student'
+                            : 'bg-light-surface-container-low text-light-primary'
+                        }`}>
+                          {offer.category}
+                        </span>
                         <span className={status.className}>{status.label}</span>
-                        <span className="text-xs text-gray-400">{formatDate(offer.created_at)}</span>
                       </div>
-                      <h3 className="font-display font-semibold text-gray-900 text-base">{offer.company}</h3>
-                      <p className="text-sm text-gray-600 mt-0.5">{offer.role}</p>
+                      <h3 className="font-title text-title-lg text-light-on-surface">
+                        {offer.company}{offer.role ? ` — ${offer.role}` : ''}
+                      </h3>
+                      <p className="font-mono text-mono-md text-light-on-surface-variant">
+                        {[offer.location, formatCompensation(offer)].filter(value => value && value !== '—').join(' · ') || '—'}
+                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
                       <button
                         type="button"
                         onClick={() => setPreviewOffer(offer)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-primary/25 text-primary bg-primary-soft/60 hover:bg-primary-soft transition-colors"
+                        className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs min-h-[36px] rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change"
                       >
-                        <Eye size={13} /> View PDF
+                        <Eye size={16} /> View PDF
                       </button>
                       <button
                         type="button"
                         onClick={() => downloadOffer(offer)}
                         disabled={downloading === offer.id}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-colors disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs min-h-[36px] rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change disabled:opacity-60"
                       >
-                        {downloading === offer.id ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                        {downloading === offer.id
+                          ? <Loader2 size={16} className="animate-spin" />
+                          : <Download size={16} />}
                         {downloading === offer.id ? 'Downloading…' : 'Download'}
                       </button>
                       {offer.status === 'pending' && (
@@ -385,42 +520,41 @@ export default function StudentPlacements() {
                           type="button"
                           onClick={() => withdrawOffer(offer)}
                           disabled={withdrawing === offer.id}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs min-h-[36px] rounded-sm bg-light-surface-container-lowest text-status-rejected border border-light-outline-variant font-label text-label-lg hover:bg-status-rejected-container transition-colors duration-state-change disabled:opacity-50"
                         >
-                          <Ban size={13} /> {withdrawing === offer.id ? 'Withdrawing…' : 'Withdraw'}
+                          {withdrawing === offer.id
+                            ? <Loader2 size={15} className="animate-spin" />
+                            : <Ban size={15} />}
+                          {withdrawing === offer.id ? 'Withdrawing…' : 'Withdraw'}
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
-                    {[
-                      { icon: Wallet, label: offer.category === 'Placement' ? 'Package' : 'Stipend', value: formatCompensation(offer) },
-                      { icon: MapPin, label: 'Location', value: offer.location || '—' },
-                      { icon: CalendarDays, label: 'Offer date', value: formatDate(offer.offer_date) },
-                      { icon: CalendarDays, label: 'Joining date', value: formatDate(offer.joining_date) },
-                    ].map(item => (
-                      <div key={item.label} className="bg-slate-50 rounded-xl px-3 py-2">
-                        <p className="text-[10px] uppercase tracking-wide text-gray-400 flex items-center gap-1">
-                          <item.icon size={10} /> {item.label}
-                        </p>
-                        <p className="text-xs font-medium text-gray-800 mt-0.5 break-words">{item.value}</p>
-                      </div>
-                    ))}
+                  <div className="border-t border-light-outline-variant pt-gutter-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                    <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs font-mono text-mono-md text-light-on-surface-variant">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin size={14} /> Offer date: {formatDate(offer.offer_date)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Briefcase size={14} /> Joining date: {formatDate(offer.joining_date)}
+                      </span>
+                    </div>
+                    <span className={`font-body text-body-md sm:text-right ${statusTone}`}>
+                      {statusNote(offer)}
+                    </span>
                   </div>
 
                   {offer.notes && (
-                    <p className="text-xs text-gray-500 mt-3 bg-slate-50 rounded-xl px-3 py-2 whitespace-pre-wrap">{offer.notes}</p>
-                  )}
-                  {offer.remarks && (
-                    <p className={`text-xs mt-2 rounded-xl px-3 py-2 whitespace-pre-wrap border ${offer.status === 'rejected' ? 'bg-red-50/60 border-red-100 text-red-700' : 'bg-emerald-50/60 border-emerald-100 text-emerald-800'}`}>
-                      Placement Cell remark: {offer.remarks}
+                    <p className="rounded-sm bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant whitespace-pre-wrap">
+                      <span className="font-label text-label-sm text-light-on-surface">Your notes: </span>
+                      {offer.notes}
                     </p>
                   )}
-                </div>
+                </article>
               )
             })}
-          </div>
+          </section>
         )}
       </div>
 

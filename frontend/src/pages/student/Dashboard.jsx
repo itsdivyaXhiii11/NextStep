@@ -1,25 +1,42 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, List, User, Briefcase, FileText, Clock, CheckCircle, XCircle, ArrowRight, CalendarClock } from 'lucide-react'
+import {
+  LayoutDashboard, PlusCircle, List, User, Briefcase, FileText, ArrowRight, ShieldCheck, CalendarClock,
+} from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import { batchLabel } from '../../constants/academics'
+import { formatDate } from '../../utils/format'
 import { deadlineReminders, deadlineLabel } from '../../utils/deadlineReminders'
 
 const NAV = [
-  { to: '/student',          label: 'Dashboard',   icon: LayoutDashboard },
-  { to: '/student/new',      label: 'New Request',  icon: PlusCircle },
-  { to: '/student/requests', label: 'My Requests',  icon: List },
+  { to: '/student',            label: 'Dashboard',               icon: LayoutDashboard },
+  { to: '/student/new',        label: 'New Request',             icon: PlusCircle },
+  { to: '/student/requests',   label: 'My Requests',             icon: List },
   { to: '/student/placements', label: 'Placements & Internships', icon: Briefcase },
-  { to: '/student/profile',  label: 'Profile',      icon: User },
+  { to: '/student/profile',    label: 'Profile',                 icon: User },
 ]
 
-const STATUS_BADGE = {
-  pending:   <span className="badge-pending">Pending</span>,
-  approved:  <span className="badge-approved">Approved</span>,
-  rejected:  <span className="badge-rejected">Rejected</span>,
-  withdrawn: <span className="badge bg-gray-100 text-gray-600">Withdrawn</span>,
+const STATUS_META = {
+  pending:   { label: 'Pending',   className: 'bg-status-pending-container text-status-pending' },
+  approved:  { label: 'Approved',  className: 'bg-status-approved-container text-status-approved' },
+  rejected:  { label: 'Rejected',  className: 'bg-status-rejected-container text-status-rejected' },
+  withdrawn: { label: 'Withdrawn', className: 'bg-light-surface-container text-light-on-surface-variant' },
+}
+
+const STAT_CARDS = [
+  { key: 'total',    label: 'Total Requests', labelTone: 'text-light-on-surface-variant', valueTone: 'text-light-on-surface' },
+  { key: 'pending',  label: 'Pending',        labelTone: 'text-status-pending',           valueTone: 'text-status-pending' },
+  { key: 'approved', label: 'Approved',       labelTone: 'text-status-approved',          valueTone: 'text-status-approved' },
+  { key: 'rejected', label: 'Rejected',       labelTone: 'text-status-rejected',          valueTone: 'text-status-rejected' },
+]
+
+function requestTitle(request) {
+  if (request.institution_name) {
+    return `${request.institution_name}${request.program_name ? ` — ${request.program_name}` : ''}`
+  }
+  return request.program_name || request.purpose || 'LOR request'
 }
 
 export default function StudentDashboard() {
@@ -28,108 +45,196 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get('/analytics/dashboard').then(r => setStats(r.data)).finally(() => setLoading(false))
+    let cancelled = false
+    api.get('/analytics/dashboard')
+      .then(r => { if (!cancelled) setStats(r.data) })
+      .catch(() => { /* cards fall back to zero if the analytics call fails */ })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
-  const reminders = deadlineReminders(stats?.requests)
+
+  const requests = stats?.requests || []
+  const reminders = deadlineReminders(requests)
 
   return (
     <Layout navItems={NAV} title="Dashboard">
-      <div className="space-y-6">
+      <div className="flex flex-col gap-gutter-lg">
 
-        {/* Welcome */}
-        <div className="card p-5 bg-gradient-to-r from-primary to-primary-light text-white">
-          <p className="text-primary-soft/70 text-sm mb-1">Good day,</p>
-          <h2 className="font-display text-2xl font-semibold">{user?.name}</h2>
-          <p className="text-primary-soft/80 text-sm mt-1">{user?.usn} · {user?.branch} · Batch {batchLabel(user?.batch)}</p>
-          <div className="flex flex-wrap items-center gap-2.5 mt-4">
-            <Link to="/student/new" className="inline-flex items-center gap-2 bg-white text-primary text-sm font-medium px-4 py-2 rounded-xl hover:bg-primary-soft transition-colors">
-              <PlusCircle size={15} /> New LOR Request
-            </Link>
-            <Link to="/student/placements" className="inline-flex items-center gap-2 bg-white/15 border border-white/25 text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-white/20 transition-colors">
-              <Briefcase size={15} /> Placement / Internship
-            </Link>
-          </div>
-        </div>
-
-        {/* Stat cards */}
-        {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[...Array(4)].map((_, i) => <div key={i} className="card p-4 h-24 animate-pulse bg-gray-50" />)}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { label: 'Total Requests', value: stats?.total || 0, icon: FileText, color: 'text-primary bg-primary-soft' },
-              { label: 'Pending',        value: stats?.pending || 0, icon: Clock, color: 'text-amber-600 bg-amber-50' },
-              { label: 'Approved',       value: stats?.approved || 0, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50' },
-              { label: 'Rejected',       value: stats?.rejected || 0, icon: XCircle, color: 'text-red-500 bg-red-50' },
-            ].map(card => (
-              <div key={card.label} className="card p-4">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>
-                  <card.icon size={17} />
-                </div>
-                <p className="text-2xl font-display font-semibold text-gray-900">{card.value}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{card.label}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && reminders.length > 0 && (
-          <section className="card p-5" aria-labelledby="deadline-reminders-title">
-            <div className="flex items-center gap-2 mb-3">
-              <CalendarClock size={18} className="text-amber-600" />
-              <h3 id="deadline-reminders-title" className="font-display font-semibold text-gray-900">Deadline reminders</h3>
+        {/* Welcome hero */}
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <span className="font-mono text-mono-md text-role-student bg-role-student-container px-2.5 py-0.5 rounded-full tabular-nums">
+                {user?.usn || '—'}
+              </span>
+              <span className="font-label text-label-sm text-light-on-surface-variant">
+                {user?.branch || 'CSE'} · Batch {batchLabel(user?.batch)}
+              </span>
             </div>
-            <p className="text-xs text-gray-500 mb-3">Pending requests due within 7 days or overdue.</p>
-            <div className="space-y-2">
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Welcome back, {user?.name || 'Student'}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+            <Link to="/student/new" className="btn-primary">
+              <PlusCircle size={18} />
+              New LOR Request
+            </Link>
+            <Link to="/student/placements" className="btn-ghost">
+              Placement / Internship
+            </Link>
+          </div>
+        </section>
+
+        {/* Summary cards */}
+        <section aria-label="Request summary">
+          {loading ? (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="h-[88px] rounded border border-light-outline-variant bg-light-surface-container-low animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+              {STAT_CARDS.map(card => (
+                <article
+                  key={card.key}
+                  className="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-xs"
+                >
+                  <span className={`font-label text-label-sm ${card.labelTone}`}>{card.label}</span>
+                  <span className={`font-headline text-headline-lg tabular-nums ${card.valueTone}`}>
+                    {stats?.[card.key] ?? 0}
+                  </span>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Deadline reminders */}
+        {!loading && reminders.length > 0 && (
+          <section
+            className="bg-light-surface-container-lowest border border-status-pending/30 rounded overflow-hidden"
+            aria-labelledby="deadline-reminders-title"
+          >
+            <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center gap-gutter-sm">
+              <CalendarClock size={18} className="text-status-pending shrink-0" />
+              <div className="min-w-0">
+                <h3 id="deadline-reminders-title" className="font-title text-title-md text-light-on-surface">Deadline reminders</h3>
+                <p className="font-body text-body-md text-light-on-surface-variant">Pending requests due within 7 days or overdue.</p>
+              </div>
+            </div>
+            <div className="divide-y divide-light-outline-variant">
               {reminders.slice(0, 5).map(request => (
-                <Link key={request.id} to={`/student/requests?id=${encodeURIComponent(request.id)}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50/50 px-3 py-2.5 hover:bg-amber-50">
-                  <span className="text-sm font-medium text-gray-800 truncate">{request.institution_name || request.purpose}</span>
-                  <span className={`shrink-0 text-xs font-medium ${request.daysLeft < 0 ? 'text-red-700' : 'text-amber-700'}`}>
+                <Link
+                  key={request.id}
+                  to={`/student/requests?id=${encodeURIComponent(request.id)}`}
+                  className="px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md hover:bg-status-pending-container/30 transition-colors duration-state-change"
+                >
+                  <span className="font-body text-body-md text-light-on-surface truncate">
+                    {request.institution_name || request.purpose}
+                  </span>
+                  <span className={`shrink-0 font-label text-label-sm ${request.daysLeft < 0 ? 'text-status-rejected' : 'text-status-pending'}`}>
                     {deadlineLabel(request.daysLeft)}
                   </span>
                 </Link>
               ))}
             </div>
-            {reminders.length > 5 && <Link to="/student/requests" className="inline-block mt-3 text-xs text-primary hover:underline">
-              View all requests
-            </Link>}
+            {reminders.length > 5 && (
+              <div className="px-gutter-lg py-gutter-sm border-t border-light-outline-variant">
+                <Link to="/student/requests" className="font-label text-label-lg text-light-primary hover:underline">
+                  View all requests
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
         {/* Recent requests */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-display font-semibold text-gray-900">Recent Requests</h3>
-            <Link to="/student/requests" className="text-xs text-primary hover:underline flex items-center gap-1">
-              View all <ArrowRight size={12} />
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden">
+          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+            <h3 className="font-title text-title-md text-light-on-surface">Recent Requests</h3>
+            <Link
+              to="/student/requests"
+              className="inline-flex items-center gap-1 font-label text-label-lg text-light-primary hover:underline"
+            >
+              <span>View all</span>
+              <ArrowRight size={16} />
             </Link>
           </div>
 
-          {!stats?.requests?.length ? (
-            <div className="text-center py-8">
-              <FileText size={32} className="text-gray-200 mx-auto mb-2" />
-              <p className="text-sm text-gray-400">No requests yet</p>
-              <Link to="/student/new" className="btn-primary text-sm mt-3 inline-flex items-center gap-1.5">
-                <PlusCircle size={14} /> Submit your first LOR
+          {loading ? (
+            <div className="p-gutter-lg flex flex-col gap-4">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-12 rounded bg-light-surface-container-low animate-pulse" />
+              ))}
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="px-gutter-lg py-12 text-center">
+              <FileText size={30} className="text-light-outline-variant mx-auto mb-3" />
+              <p className="font-title text-title-md text-light-on-surface">No LOR requests yet</p>
+              <p className="font-body text-body-md text-light-on-surface-variant mt-1">
+                Start your first faculty recommendation request in a few minutes.
+              </p>
+              <Link to="/student/new" className="btn-primary mt-5">
+                <PlusCircle size={16} /> New LOR Request
               </Link>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {stats.requests.slice(0, 5).map(r => (
-                <div key={r.id} className="flex items-center justify-between py-2.5 border-b border-gray-50 last:border-0">
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{r.institution_name || r.purpose}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{new Date(r.created_at).toLocaleDateString('en-IN')}</p>
-                  </div>
-                  {STATUS_BADGE[r.status]}
-                </div>
-              ))}
+            <div className="divide-y divide-light-outline-variant">
+              {requests.slice(0, 5).map(request => {
+                const status = STATUS_META[request.status] || STATUS_META.withdrawn
+                const subtitle = [
+                  request.faculty?.name,
+                  request.institution_name ? request.purpose : request.program_name,
+                ].filter(Boolean).join(' · ')
+
+                return (
+                  <Link
+                    key={request.id}
+                    to={`/student/requests?id=${request.id}`}
+                    className="px-gutter-lg py-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm hover:bg-light-surface-container-low/50 transition-colors duration-state-change"
+                  >
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-gutter-sm">
+                        <span className="font-title text-title-md text-light-on-surface">{requestTitle(request)}</span>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm ${status.className}`}>
+                          {status.label}
+                        </span>
+                      </div>
+                      {subtitle && (
+                        <span className="font-body text-body-md text-light-on-surface-variant">{subtitle}</span>
+                      )}
+                    </div>
+                    <span className="font-mono text-mono-md text-light-on-surface-variant tabular-nums shrink-0">
+                      {formatDate(request.created_at)}
+                    </span>
+                  </Link>
+                )
+              })}
             </div>
           )}
-        </div>
+        </section>
+
+        {/* Placement cell quick-help */}
+        <section className="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-sm">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-sm bg-role-coordinator-container text-role-coordinator shrink-0">
+              <ShieldCheck size={18} />
+            </span>
+            <p className="font-body text-body-md text-light-on-surface">
+              Placement and internship offers go directly to the Placement Cell — no faculty LOR required.
+            </p>
+          </div>
+          <Link
+            to="/student/placements"
+            className="inline-flex items-center gap-1.5 font-label text-label-lg text-role-coordinator hover:underline shrink-0"
+          >
+            <span>Submit Offer</span>
+            <ArrowRight size={16} />
+          </Link>
+        </section>
       </div>
     </Layout>
   )

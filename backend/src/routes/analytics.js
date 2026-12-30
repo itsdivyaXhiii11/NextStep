@@ -36,7 +36,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
     if (role === 'student') {
       const { data: requests } = await sb
         .from('lor_requests')
-        .select('id, status, created_at, institution_name, purpose, deadline')
+        .select('id, status, created_at, institution_name, program_name, purpose, deadline, faculty:users!lor_requests_faculty_id_fkey(name)')
         .eq('student_id', req.user.id)
         .not('purpose', 'in', '(Placement,Internship)')
         .order('created_at', { ascending: false });

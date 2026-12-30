@@ -16,7 +16,7 @@ const NAV = [
 
 function StatTile({ label, value, icon: Icon, color, suffix = '' }) {
   return (
-    <div className="rounded-2xl bg-slate-50/80 border border-slate-100 px-3.5 py-3">
+    <div className="rounded bg-slate-50/80 border border-slate-100 px-3.5 py-3">
       <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-slate-400 font-semibold">
         {Icon && <Icon size={12} className="shrink-0" />}
         <span className="truncate">{label}</span>
@@ -31,7 +31,7 @@ function StatTile({ label, value, icon: Icon, color, suffix = '' }) {
 function SectionTitle({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex items-start gap-2.5 mb-4">
-      <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+      <span className="w-8 h-8 rounded bg-primary-soft text-primary flex items-center justify-center shrink-0">
         <Icon size={15} />
       </span>
       <div>
@@ -99,11 +99,11 @@ export default function AdminDashboard() {
   const overviewCards = [
     { label: 'Total Accounts', value: u.total || 0, icon: Users, color: 'text-primary bg-primary-soft' },
     { label: 'Students', value: u.students || 0, icon: GraduationCap, color: 'text-blue-600 bg-blue-50' },
-    { label: 'Faculty', value: u.faculty || 0, icon: UserCheck, color: 'text-violet-600 bg-violet-50' },
+    { label: 'Faculty', value: u.faculty || 0, icon: UserCheck, color: 'text-role-faculty bg-role-faculty-container' },
     { label: 'Coordinators & Admins', value: (u.coordinators || 0) + (u.admins || 0), icon: Shield, color: 'text-slate-600 bg-slate-100' },
     { label: 'Total LOR Requests', value: l.total || 0, icon: FileText, color: 'text-emerald-600 bg-emerald-50' },
     { label: 'Approved LORs', value: l.approved || 0, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50' },
-    { label: 'Placement & Internship Offers', value: p.total || 0, icon: Briefcase, color: 'text-teal-600 bg-teal-50' },
+    { label: 'Placement & Internship Offers', value: p.total || 0, icon: Briefcase, color: 'text-role-coordinator bg-role-coordinator-container' },
     { label: 'Verified Offers', value: p.verified || 0, icon: ShieldCheck, color: 'text-amber-600 bg-amber-50' },
   ]
 
@@ -124,24 +124,21 @@ export default function AdminDashboard() {
       <div className="space-y-5">
 
         {/* Read-only header */}
-        <div className="card p-5 bg-gradient-to-r from-gray-800 to-gray-700 text-white">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <Shield size={16} className="text-gray-300" />
-                <p className="text-gray-300 text-sm">System Administration</p>
-              </div>
-              <h2 className="font-display text-2xl font-semibold">GSSS NextStep Admin</h2>
-              <p className="text-gray-300 text-sm mt-1 max-w-2xl">
-                Read-only overview of accounts, faculty LORs, and the Placement &amp; Internship Cell.
-                User creation and updates are handled by department coordinators.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/10 border border-white/15 text-slate-100 rounded-xl px-3 py-2 shrink-0 self-start">
-              <Eye size={13} /> Read-only statistics
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-[0.14em] text-role-admin">
+              <Shield size={14} /> System Administration
             </span>
+            <h2 className="font-headline text-headline-md text-light-on-surface">GSSS NextStep Admin</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant max-w-2xl">
+              Read-only overview of accounts, faculty LORs, and the Placement &amp; Internship Cell.
+              User creation and updates are handled by department coordinators.
+            </p>
           </div>
-        </div>
+          <span className="inline-flex items-center gap-1.5 font-label text-label-sm bg-role-admin-container text-role-admin rounded-full px-3 py-1 shrink-0 self-start">
+            <Eye size={14} /> Read-only statistics
+          </span>
+        </section>
 
         {statsError && (
           <div className="card p-4 border border-rose-100 bg-rose-50/60 flex items-start gap-3">
@@ -159,7 +156,7 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {overviewCards.map(card => (
               <div key={card.label} className="card p-4">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>
+                <div className={`w-9 h-9 rounded flex items-center justify-center mb-3 ${card.color}`}>
                   <card.icon size={17} />
                 </div>
                 <p className="text-2xl font-display font-semibold text-gray-900">{card.value}</p>
@@ -224,7 +221,7 @@ export default function AdminDashboard() {
               <SectionTitle icon={Briefcase} title="Placements & Internships" subtitle="Placement & Internship Cell records" />
               <div className="grid grid-cols-2 gap-2.5">
                 <StatTile label="Total offers" value={p.total || 0} icon={Briefcase} />
-                <StatTile label="Placements" value={p.placements || 0} icon={Building2} color="text-indigo-600" />
+                <StatTile label="Placements" value={p.placements || 0} icon={Building2} color="text-role-student" />
                 <StatTile label="Internships" value={p.internships || 0} icon={GraduationCap} color="text-teal-600" />
                 <StatTile label="Verified" value={p.verified || 0} icon={CheckCircle} color="text-emerald-600" />
                 <StatTile label="Pending" value={p.pending || 0} icon={Clock} color="text-amber-600" />
@@ -253,7 +250,7 @@ export default function AdminDashboard() {
               <SectionTitle icon={Building2} title="Faculty by Department" subtitle={`${departmentRows.length} departments on record`} />
               <BreakdownRows
                 rows={departmentRows}
-                color="bg-indigo-500"
+                color="bg-light-primary"
                 emptyText="No faculty department data yet"
               />
             </div>
@@ -263,7 +260,7 @@ export default function AdminDashboard() {
         {/* Read-only links */}
         <div className="grid sm:grid-cols-2 gap-4">
           <Link to="/admin/users" className="card p-5 hover:shadow-md transition-all hover:-translate-y-0.5 group">
-            <div className="w-10 h-10 rounded-xl bg-primary-soft flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded bg-primary-soft flex items-center justify-center mb-3">
               <Eye size={18} className="text-primary" />
             </div>
             <h3 className="font-display font-semibold text-gray-900 mb-1">Open User Directory</h3>
@@ -277,7 +274,7 @@ export default function AdminDashboard() {
 
           {pendingFaculty !== null ? (
             <Link to="/admin/users?tab=faculty&status=pending" className="card p-5 hover:shadow-md transition-all hover:-translate-y-0.5 group">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center mb-3">
+              <div className="w-10 h-10 rounded bg-amber-50 flex items-center justify-center mb-3">
                 <UserCheck size={18} className="text-amber-600" />
               </div>
               <h3 className="font-display font-semibold text-gray-900 mb-1">
@@ -297,7 +294,7 @@ export default function AdminDashboard() {
             </Link>
           ) : (
             <div className="card p-5 bg-gray-50/50">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center mb-3">
+              <div className="w-10 h-10 rounded bg-gray-100 flex items-center justify-center mb-3">
                 <UserCheck size={18} className="text-gray-400" />
               </div>
               <h3 className="font-display font-semibold text-gray-400 mb-1">Pending Faculty Accounts</h3>
@@ -309,7 +306,7 @@ export default function AdminDashboard() {
         {/* System health */}
         <div className={`card p-5 ${health.state === 'ok' ? 'bg-emerald-50/50' : health.state === 'degraded' ? 'bg-red-50/50' : 'bg-gray-50/50'}`}>
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0
+            <div className={`w-10 h-10 rounded flex items-center justify-center shrink-0
               ${health.state === 'ok' ? 'bg-emerald-50' : health.state === 'degraded' ? 'bg-red-50' : 'bg-gray-100'}`}>
               <CheckCircle size={18} className={
                 health.state === 'ok' ? 'text-emerald-600' : health.state === 'degraded' ? 'text-red-500' : 'text-gray-400'

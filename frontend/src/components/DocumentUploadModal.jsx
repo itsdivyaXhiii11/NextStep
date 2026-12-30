@@ -94,14 +94,14 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
       onClick={() => { if (!saving) onClose() }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl"
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white rounded-md shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
@@ -116,7 +116,7 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+            className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
             aria-label="Close"
           >
             <X size={18} />
@@ -125,7 +125,7 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-2xl border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
+            <div className="flex items-start gap-2 rounded border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
               <AlertCircle size={14} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -142,7 +142,7 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
                   key={opt.value}
                   type="button"
                   onClick={() => pickKind(opt.value)}
-                  className={`py-2.5 rounded-2xl border text-sm font-semibold transition-all ${
+                  className={`py-2.5 rounded border text-sm font-semibold transition-all ${
                     kind === opt.value
                       ? 'bg-primary text-white border-primary shadow-glow'
                       : 'bg-white border-slate-200 text-slate-600 hover:border-primary/40 hover:text-primary'
@@ -169,7 +169,7 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
                   </select>
                 </div>
                 <div>
-                  <label className="form-label" htmlFor="doc-college">College / University joined <span className="text-rose-400">*</span></label>
+                  <label className="form-label" htmlFor="doc-college">College / University joined <span className="text-status-rejected">*</span></label>
                   <input
                     id="doc-college"
                     className="form-input text-sm"
@@ -196,11 +196,11 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
 
           <div>
             <label className="form-label">
-              {kind === 'hard_copy' ? 'Stamped LOR PDF' : 'Admission document'} <span className="text-rose-400">*</span>
+              {kind === 'hard_copy' ? 'Stamped LOR PDF' : 'Admission document'} <span className="text-status-rejected">*</span>
             </label>
             <p className="text-[11px] text-slate-400 mb-2">{subtitle}</p>
             {file ? (
-              <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-xl">
+              <div className="flex items-center gap-2 p-3 bg-primary-soft rounded">
                 <FileText size={15} className="text-primary shrink-0" />
                 <span className="text-sm text-primary flex-1 truncate">{file.name}</span>
                 <button type="button" onClick={() => setFile(null)} className="text-primary/60 hover:text-primary" aria-label="Remove file">
@@ -208,7 +208,7 @@ export default function DocumentUploadModal({ request, initialKind = 'hard_copy'
                 </button>
               </div>
             ) : (
-              <label className="flex items-center gap-2 p-3 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/40 transition-colors group">
+              <label className="flex items-center gap-2 p-3 border-2 border-dashed border-slate-200 rounded cursor-pointer hover:border-primary/40 transition-colors group">
                 <Upload size={15} className="text-slate-400 group-hover:text-primary transition-colors" />
                 <span className="text-sm text-slate-400 group-hover:text-primary transition-colors">
                   {kind === 'hard_copy' ? 'Click to upload stamped LOR PDF' : 'Click to upload admission document PDF'}

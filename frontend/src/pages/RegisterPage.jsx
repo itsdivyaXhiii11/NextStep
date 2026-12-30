@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { GraduationCap, FileText, Eye, EyeOff, ShieldCheck, Mail, UserRound, Lock } from 'lucide-react'
+import { GraduationCap, BadgeCheck, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import api from '../utils/api'
 import toast from 'react-hot-toast'
@@ -39,139 +39,215 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Join the GSSS NextStep LOR portal"
+      subtitle="Register as a GSSS IETW student or faculty member."
+      size="lg"
       footer={(
         <>
-          Already have an account?{' '}
-          <Link to="/login" className="text-primary font-semibold hover:underline">Sign in</Link>
+          <span>Already have an account?</span>
+          <Link to="/login" className="font-label text-label-lg text-light-primary hover:underline">Sign in</Link>
         </>
       )}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
 
         {/* Role selector */}
-        <div>
-          <label className="form-label">I am a</label>
-          <div className="grid grid-cols-2 gap-2.5">
-            {[
-              { value: 'student', label: 'Student', icon: GraduationCap },
-              { value: 'faculty', label: 'Faculty', icon: FileText },
-            ].map(({ value, label, icon: Icon }) => {
-              const active = form.role === value
-              return (
-                <button key={value} type="button" onClick={() => set('role', value)}
-                  className={`flex items-center gap-2.5 py-3 px-3.5 rounded-2xl border text-sm font-semibold transition-all duration-150
-                    ${active
-                      ? 'bg-primary text-white border-primary shadow-glow'
-                      : 'bg-white/70 border-slate-200 text-slate-600 hover:border-primary/40 hover:text-primary'}`}>
-                  <Icon size={17} />
-                  {label}
-                </button>
-              )
-            })}
-          </div>
+        <div
+          className="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant"
+          role="tablist"
+          aria-label="Account role"
+        >
+          {[
+            { value: 'student', label: 'Student', icon: GraduationCap },
+            { value: 'faculty', label: 'Faculty', icon: BadgeCheck },
+          ].map(({ value, label, icon: Icon }) => {
+            const active = form.role === value
+            const activeTone = value === 'student' ? 'text-role-student' : 'text-role-faculty'
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => set('role', value)}
+                className={`inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                  active
+                    ? `bg-light-surface-container-lowest border border-light-outline-variant shadow-sm ${activeTone}`
+                    : 'border border-transparent text-light-on-surface-variant hover:text-light-on-surface'
+                }`}
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
         </div>
 
-        {form.role === 'faculty' && (
-          <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 border border-amber-200/70 px-3.5 py-3 text-xs text-amber-800 leading-relaxed">
-            <ShieldCheck size={15} className="shrink-0 mt-0.5 text-amber-600" />
-            <span>Faculty accounts need department coordinator approval before you can sign in. You will be notified once approved.</span>
+        {/* Common fields */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reg-name" className="font-label text-label-lg text-light-on-surface">Full name</label>
+            <input
+              id="reg-name"
+              className="form-input"
+              placeholder="Your full name"
+              value={form.name}
+              onChange={e => set('name', e.target.value)}
+              required
+              autoComplete="name"
+            />
           </div>
-        )}
-
-        <div>
-          <label className="form-label">Full name</label>
-          <div className="relative">
-            <UserRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input className="form-input pl-10" placeholder="Your full name" value={form.name}
-              onChange={e => set('name', e.target.value)} required autoComplete="name" />
-          </div>
-        </div>
-
-        <div>
-          <label className="form-label">Email address</label>
-          <div className="relative">
-            <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input type="email" className="form-input pl-10" placeholder="you@gsss.edu" value={form.email}
-              onChange={e => set('email', e.target.value)} required autoComplete="email" />
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reg-email" className="font-label text-label-lg text-light-on-surface">Institutional email</label>
+            <input
+              id="reg-email"
+              type="email"
+              className="form-input"
+              placeholder="name@gsssietw.ac.in"
+              value={form.email}
+              onChange={e => set('email', e.target.value)}
+              required
+              autoComplete="email"
+            />
           </div>
         </div>
 
         {/* Student fields */}
         {form.role === 'student' && (
-          <>
-            <div>
-              <label className="form-label">USN</label>
-              <input className="form-input uppercase" placeholder="1XX21CS001" value={form.usn}
-                onChange={e => set('usn', e.target.value.toUpperCase())} required />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="reg-usn" className="font-label text-label-lg text-light-on-surface">USN</label>
+              <input
+                id="reg-usn"
+                className="form-input font-mono uppercase"
+                placeholder="4GW23CS001"
+                value={form.usn}
+                onChange={e => set('usn', e.target.value.toUpperCase())}
+                required
+              />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="form-label">Branch</label>
-                <select className="form-select" value={form.branch} onChange={e => set('branch', e.target.value)} required>
-                  <option value="">Select</option>
-                  {BRANCHES.map(b => <option key={b}>{b}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="form-label">Batch</label>
-                <select className="form-select" value={form.batch} onChange={e => set('batch', e.target.value)} required>
-                  <option value="">Select batch</option>
-                  {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
-                </select>
-              </div>
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="reg-branch" className="font-label text-label-lg text-light-on-surface">Branch</label>
+              <select
+                id="reg-branch"
+                className="form-select"
+                value={form.branch}
+                onChange={e => set('branch', e.target.value)}
+                required
+              >
+                <option value="">Select</option>
+                {BRANCHES.map(b => <option key={b}>{b}</option>)}
+              </select>
             </div>
-          </>
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="reg-batch" className="font-label text-label-lg text-light-on-surface">Batch</label>
+              <select
+                id="reg-batch"
+                className="form-select"
+                value={form.batch}
+                onChange={e => set('batch', e.target.value)}
+                required
+              >
+                <option value="">Select</option>
+                {BATCHES.map(y => <option key={y} value={y}>{batchLabel(y)}</option>)}
+              </select>
+            </div>
+          </div>
         )}
 
         {/* Faculty fields */}
         {form.role === 'faculty' && (
-          <>
-            <div>
-              <label className="form-label">Designation</label>
-              <input className="form-input" placeholder="Assistant Professor" value={form.designation}
-                onChange={e => set('designation', e.target.value)} required />
+          <div className="flex flex-col gap-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="reg-designation" className="font-label text-label-lg text-light-on-surface">Designation</label>
+                <input
+                  id="reg-designation"
+                  className="form-input"
+                  placeholder="Associate Professor"
+                  value={form.designation}
+                  onChange={e => set('designation', e.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="reg-department" className="font-label text-label-lg text-light-on-surface">Department</label>
+                <select
+                  id="reg-department"
+                  className="form-select"
+                  value={form.department}
+                  onChange={e => set('department', e.target.value)}
+                  required
+                >
+                  <option value="">Select department</option>
+                  {FACULTY_DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
+                </select>
+              </div>
+              <div className="flex flex-col gap-gutter-xs">
+                <label htmlFor="reg-phone" className="font-label text-label-lg text-light-on-surface">
+                  Phone <span className="font-body text-body-md text-light-on-surface-variant">(optional)</span>
+                </label>
+                <input
+                  id="reg-phone"
+                  className="form-input font-mono text-mono-md"
+                  placeholder="+91 98450 12345"
+                  value={form.phone}
+                  onChange={e => set('phone', e.target.value)}
+                  autoComplete="tel"
+                />
+              </div>
             </div>
-            <div>
-              <label className="form-label">Department</label>
-              <select className="form-select" value={form.department} onChange={e => set('department', e.target.value)} required>
-                <option value="">Select department</option>
-                {FACULTY_DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
-              </select>
+            <div className="rounded-sm bg-role-faculty-container border border-role-faculty/20 px-gutter-md py-gutter-sm flex items-start gap-gutter-sm text-role-faculty">
+              <ShieldCheck size={18} className="shrink-0 mt-0.5" />
+              <p className="font-body text-body-md text-role-faculty">
+                Faculty accounts require department coordinator approval before sign-in. You will be notified once approved.
+              </p>
             </div>
-            <div>
-              <label className="form-label">Phone <span className="font-normal text-slate-400">(optional)</span></label>
-              <input className="form-input" placeholder="+91 9876543210" value={form.phone}
-                onChange={e => set('phone', e.target.value)} autoComplete="tel" />
-            </div>
-          </>
+          </div>
         )}
 
-        <div>
-          <label className="form-label">Password</label>
-          <div className="relative">
-            <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input type={showPw ? 'text' : 'password'} className="form-input pl-10 pr-10"
-              placeholder="Min. 8 characters" value={form.password}
-              onChange={e => set('password', e.target.value)} required minLength={8} autoComplete="new-password" />
-            <button type="button" onClick={() => setShowPw(p => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              aria-label={showPw ? 'Hide password' : 'Show password'}>
-              {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
+        {/* Passwords */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reg-password" className="font-label text-label-lg text-light-on-surface">Password</label>
+            <div className="relative flex items-center">
+              <input
+                id="reg-password"
+                type={showPw ? 'text' : 'password'}
+                className="form-input pr-11"
+                placeholder="Min. 8 characters"
+                value={form.password}
+                onChange={e => set('password', e.target.value)}
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw(p => !p)}
+                className="absolute right-2 inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+                aria-pressed={showPw}
+              >
+                {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="reg-confirm" className="font-label text-label-lg text-light-on-surface">Confirm password</label>
+            <input
+              id="reg-confirm"
+              type="password"
+              className="form-input"
+              placeholder="Re-enter password"
+              value={form.confirmPassword}
+              onChange={e => set('confirmPassword', e.target.value)}
+              required
+              autoComplete="new-password"
+            />
           </div>
         </div>
 
-        <div>
-          <label className="form-label">Confirm password</label>
-          <div className="relative">
-            <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input type="password" className="form-input pl-10" placeholder="Repeat password"
-              value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)} required autoComplete="new-password" />
-          </div>
-        </div>
-
-        <button type="submit" disabled={loading} className="btn-primary w-full py-3 mt-1">
+        <button type="submit" disabled={loading} className="btn-primary w-full">
           {loading ? 'Creating account…' : 'Create account'}
         </button>
       </form>

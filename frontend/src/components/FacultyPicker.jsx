@@ -17,30 +17,30 @@ function FacultyRow({ member, selected, onSelect, recommended }) {
     <button
       type="button"
       onClick={() => onSelect(member)}
-      className={`w-full text-left flex items-center gap-3 px-3.5 py-3 rounded-2xl border transition-all ${
+      className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-colors duration-state-change ${
         selected
-          ? 'border-primary bg-primary-soft/70 ring-1 ring-primary/20'
-          : 'border-transparent hover:bg-slate-50 hover:border-slate-200'
+          ? 'border-light-primary bg-light-surface-container-low ring-1 ring-light-primary/20'
+          : 'border-transparent hover:bg-light-surface-container-low hover:border-light-outline-variant'
       }`}
     >
-      <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center text-xs font-semibold shrink-0">
+      <span className="w-8 h-8 rounded-sm bg-light-surface-container text-light-primary flex items-center justify-center font-label text-label-sm shrink-0">
         {initials(member.name)}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-sm font-semibold text-slate-900 truncate">{member.name}</span>
+          <span className="font-label text-label-lg text-light-on-surface truncate">{member.name}</span>
           {recommended && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 px-1.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1 font-label text-[11px] text-role-faculty bg-role-faculty-container border border-role-faculty/20 px-1.5 py-0.5 rounded-full">
               <Sparkles size={9} /> Recommended
             </span>
           )}
         </span>
-        <span className="block text-xs text-slate-500 mt-0.5 truncate">
+        <span className="block font-body text-body-md text-light-on-surface-variant mt-0.5 truncate">
           {member.designation || 'Faculty'} · {member.department || 'Department not set'}
         </span>
       </span>
       {selected && (
-        <span className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
+        <span className="w-6 h-6 rounded-full bg-light-primary text-white flex items-center justify-center shrink-0">
           <Check size={13} />
         </span>
       )}
@@ -155,7 +155,7 @@ export default function FacultyPicker({
     <div>
       {label && (
         <label className="form-label">
-          {label} {required && <span className="text-rose-400">*</span>}
+          {label}{required && <span className="text-status-rejected"> *</span>}
         </label>
       )}
 
@@ -164,46 +164,35 @@ export default function FacultyPicker({
           type="button"
           disabled={disabled}
           onClick={() => setOpen(true)}
-          className={`flex-1 min-w-0 flex items-center gap-3 text-left px-4 py-3 rounded-2xl border shadow-sm transition-all ${
+          className={`flex-1 min-w-0 flex items-center justify-between gap-2 text-left px-4 py-2 min-h-[40px] rounded-sm border transition-colors duration-state-change ${
             disabled
-              ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+              ? 'bg-light-surface-container-low border-light-outline-variant text-light-on-surface-variant/50 cursor-not-allowed'
               : selected
-                ? 'bg-white border-primary/40 hover:border-primary ring-1 ring-primary/10'
-                : 'bg-white border-slate-200 hover:border-primary/50 focus:outline-none focus:ring-4 focus:ring-primary/15'
+                ? 'bg-light-surface-container-lowest border-light-primary ring-2 ring-light-primary/20'
+                : 'bg-light-surface-container-lowest border-light-outline-variant hover:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20'
           }`}
           aria-haspopup="dialog"
         >
-          <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-            selected ? 'bg-primary text-white text-xs font-semibold' : 'bg-slate-100 text-slate-400'
-          }`}>
-            {selected ? initials(selected.name) : <Search size={15} />}
-          </span>
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 block truncate">
             {selected ? (
-              <>
-                <span className="block text-sm font-semibold text-slate-900 truncate">{selected.name}</span>
-                <span className="block text-xs text-slate-500 truncate">
-                  {selected.designation || 'Faculty'} · {selected.department || '—'}
-                </span>
-              </>
+              <span className="font-body text-body-md text-light-on-surface truncate">
+                {selected.name}{selected.department ? ` (${selected.department})` : ''}
+              </span>
             ) : (
-              <>
-                <span className="block text-sm text-slate-500 truncate">{placeholder}</span>
-                <span className="block text-[11px] text-slate-400 truncate">
-                  {loading ? 'Loading faculty…' : 'Search by name or department'}
-                </span>
-              </>
+              <span className="font-body text-body-md text-light-on-surface-variant/70 truncate">
+                {loading ? 'Loading faculty…' : placeholder}
+              </span>
             )}
           </span>
           {loading
-            ? <Loader2 size={15} className="text-slate-400 animate-spin shrink-0" />
-            : <ChevronDown size={15} className="text-slate-400 shrink-0" />}
+            ? <Loader2 size={16} className="text-light-on-surface-variant animate-spin shrink-0" />
+            : <ChevronDown size={16} className="text-light-on-surface-variant shrink-0" />}
         </button>
         {selected && onClear && !disabled && (
           <button
             type="button"
             onClick={onClear}
-            className="px-3 rounded-2xl border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+            className="px-2.5 min-h-[40px] rounded-sm border border-light-outline-variant text-light-on-surface-variant hover:text-status-rejected hover:border-status-rejected/40 hover:bg-status-rejected-container/40 transition-colors"
             aria-label="Clear selected faculty"
             title="Clear selection"
           >
@@ -213,23 +202,23 @@ export default function FacultyPicker({
       </div>
 
       {error ? (
-        <p className="text-[11px] text-rose-500 mt-1.5 flex items-center gap-1">
-          <AlertCircle size={11} /> {error}
+        <p className="font-body text-[12px] text-status-rejected mt-1.5 flex items-center gap-1">
+          <AlertCircle size={12} /> {error}
         </p>
       ) : helperText ? (
-        <p className="text-[11px] text-slate-400 mt-1.5">{helperText}</p>
+        <p className="font-body text-[12px] text-light-on-surface-variant mt-1.5">{helperText}</p>
       ) : null}
 
       {open && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-5"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
           onClick={() => setOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label={label || 'Choose faculty'}
         >
           <div
-            className="w-full max-w-2xl max-h-[88vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[88vh] bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-2xl flex flex-col overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
             {/* Header */}
@@ -246,7 +235,7 @@ export default function FacultyPicker({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                   aria-label="Close"
                 >
                   <X size={18} />

@@ -211,14 +211,14 @@ export default function FacultyRequests() {
                         </div>
 
                         {info.changeNote && (
-                          <div className="bg-amber-50 rounded-xl p-3 text-sm text-amber-900 border border-amber-200/70">
+                          <div className="bg-amber-50 rounded p-3 text-sm text-amber-900 border border-amber-200/70">
                             <p className="text-xs font-semibold text-amber-700 mb-1">Change requested by student</p>
                             {info.changeNote}
                           </div>
                         )}
 
                         {info.original && (
-                          <div className="bg-white rounded-xl p-3 text-sm text-gray-600 border border-gray-100">
+                          <div className="bg-white rounded p-3 text-sm text-gray-600 border border-gray-100">
                             <p className="text-xs text-gray-400 mb-1">Additional notes</p>
                             {info.original}
                           </div>
@@ -227,33 +227,33 @@ export default function FacultyRequests() {
                         <div className="flex gap-2 flex-wrap">
                           {req.sop_url && (
                             <a href={req.sop_url} target="_blank" rel="noreferrer"
-                              className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-3 py-1.5 rounded-lg">
+                              className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-3 py-1.5 rounded-sm">
                               <ExternalLink size={11} /> SOP
                             </a>
                           )}
                           {req.resume_url && (
                             <a href={req.resume_url} target="_blank" rel="noreferrer"
-                              className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-3 py-1.5 rounded-lg">
+                              className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-3 py-1.5 rounded-sm">
                               <ExternalLink size={11} /> Resume
                             </a>
                           )}
                           {req.pdf_url && (
                             <a href={req.pdf_url} target="_blank" rel="noreferrer"
-                              className="text-xs flex items-center gap-1 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
+                              className="text-xs flex items-center gap-1 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-sm">
                               <ExternalLink size={11} /> LOR PDF
                             </a>
                           )}
                         </div>
 
                         {req.faculty_remarks && req.status !== 'pending' && (
-                          <div className="bg-white rounded-xl p-3 text-sm text-gray-600 border border-gray-100">
+                          <div className="bg-white rounded p-3 text-sm text-gray-600 border border-gray-100">
                             <p className="text-xs text-gray-400 mb-1">Your remarks</p>
                             <p className="italic">"{req.faculty_remarks}"</p>
                           </div>
                         )}
 
                         {req.status === 'approved' && (
-                          <div className="bg-white rounded-xl p-3 border border-slate-100 space-y-3">
+                          <div className="bg-white rounded p-3 border border-slate-100 space-y-3">
                             <div>
                               <p className="text-xs font-semibold text-slate-700">Post-approval documents</p>
                               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -267,7 +267,7 @@ export default function FacultyRequests() {
                               ].map(({ kind, label, icon: Icon }) => {
                                 const doc = req.documents?.[kind]
                                 return (
-                                  <div key={kind} className={`rounded-xl border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+                                  <div key={kind} className={`rounded border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
                                     <div className="flex items-center gap-2">
                                       <Icon size={14} className={doc ? 'text-emerald-600' : 'text-slate-400'} />
                                       <p className="text-xs font-semibold text-slate-700">{label}</p>
@@ -288,14 +288,14 @@ export default function FacultyRequests() {
                                     <div className="flex flex-wrap gap-2 mt-2">
                                       {doc?.file_url && (
                                         <a href={doc.file_url} target="_blank" rel="noreferrer"
-                                          className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium">
+                                          className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-sm font-medium">
                                           <ExternalLink size={10} /> View file
                                         </a>
                                       )}
                                       <button
                                         type="button"
                                         onClick={() => setDocModal({ request: req, kind })}
-                                        className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
+                                        className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-sm hover:bg-primary-soft transition-colors"
                                       >
                                         <Upload size={10} /> {doc ? 'Replace' : 'Upload on behalf'}
                                       </button>
@@ -338,13 +338,13 @@ export default function FacultyRequests() {
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                className="p-1.5 rounded-sm border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
                 <ChevronLeft size={15} />
               </button>
               <span className="text-xs text-gray-500 px-2">Page {page} of {totalPages}</span>
               <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                className="p-1.5 rounded-sm border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
                 <ChevronRight size={15} />
               </button>
             </div>

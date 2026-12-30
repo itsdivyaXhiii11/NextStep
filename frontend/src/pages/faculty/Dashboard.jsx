@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, List, User, Clock, CheckCircle, XCircle, FileText, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, List, User, Clock, ArrowRight } from 'lucide-react'
 import Layout from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
@@ -11,74 +11,114 @@ const NAV = [
   { to: '/faculty/profile',  label: 'Profile',    icon: User },
 ]
 
+const STAT_CARDS = [
+  { key: 'total',    label: 'Total Requests', labelTone: 'text-light-on-surface-variant', valueTone: 'text-light-on-surface' },
+  { key: 'pending',  label: 'Pending',        labelTone: 'text-status-pending',           valueTone: 'text-status-pending' },
+  { key: 'approved', label: 'Approved',       labelTone: 'text-status-approved',          valueTone: 'text-status-approved' },
+  { key: 'rejected', label: 'Rejected',       labelTone: 'text-status-rejected',          valueTone: 'text-status-rejected' },
+]
+
+const STATUS_META = {
+  pending:   { label: 'Pending',   className: 'bg-status-pending-container text-status-pending' },
+  approved:  { label: 'Approved',  className: 'bg-status-approved-container text-status-approved' },
+  rejected:  { label: 'Rejected',  className: 'bg-status-rejected-container text-status-rejected' },
+  withdrawn: { label: 'Withdrawn', className: 'bg-light-surface-container-high text-light-on-surface-variant' },
+}
+
 export default function FacultyDashboard() {
   const { user } = useAuth()
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get('/analytics/dashboard').then(r => setStats(r.data)).finally(() => setLoading(false))
+    api.get('/analytics/dashboard')
+      .then(r => setStats(r.data))
+      .catch(() => setStats(null))
+      .finally(() => setLoading(false))
   }, [])
 
   return (
     <Layout navItems={NAV} title="Dashboard">
-      <div className="space-y-6">
-        <div className="card p-5 bg-gradient-to-r from-amber-500 to-amber-400 text-white">
-          <p className="text-amber-100 text-sm mb-1">Welcome,</p>
-          <h2 className="font-display text-2xl font-semibold">{user?.name}</h2>
-          <p className="text-amber-100 text-sm mt-1">{user?.designation} · {user?.department}</p>
+      <div className="flex flex-col gap-gutter-lg">
+
+        {/* Welcome hero */}
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <span className="font-label text-label-sm text-role-faculty">Faculty Portal</span>
+            <h2 className="font-headline text-headline-md text-light-on-surface">Welcome, {user?.name}</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant">
+              {user?.designation} · {user?.department}
+            </p>
+          </div>
           {stats?.pending > 0 && (
-            <Link to="/faculty/requests?status=pending"
-              className="inline-flex items-center gap-2 mt-4 bg-white text-amber-600 text-sm font-medium px-4 py-2 rounded-xl hover:bg-amber-50 transition-colors">
-              <Clock size={14} /> {stats.pending} pending review
+            <Link
+              to="/faculty/requests?status=pending"
+              className="inline-flex items-center justify-center gap-2 px-gutter-md min-h-[40px] rounded-sm bg-role-faculty-container text-role-faculty font-label text-label-lg hover:bg-role-faculty-container/70 transition-colors shrink-0"
+            >
+              <Clock size={16} /> {stats.pending} pending review
             </Link>
           )}
-        </div>
+        </section>
 
+        {/* Summary cards */}
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[...Array(4)].map((_, i) => <div key={i} className="card p-4 h-24 animate-pulse bg-gray-50" />)}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-[88px] rounded border border-light-outline-variant bg-light-surface-container-low animate-pulse" />
+            ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { label: 'Total',    value: stats?.total || 0,    icon: FileText,     color: 'text-primary bg-primary-soft' },
-              { label: 'Pending',  value: stats?.pending || 0,  icon: Clock,        color: 'text-amber-600 bg-amber-50' },
-              { label: 'Approved', value: stats?.approved || 0, icon: CheckCircle,  color: 'text-emerald-600 bg-emerald-50' },
-              { label: 'Rejected', value: stats?.rejected || 0, icon: XCircle,      color: 'text-red-500 bg-red-50' },
-            ].map(card => (
-              <div key={card.label} className="card p-4">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${card.color}`}>
-                  <card.icon size={17} />
-                </div>
-                <p className="text-2xl font-display font-semibold text-gray-900">{card.value}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{card.label}</p>
-              </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            {STAT_CARDS.map(card => (
+              <article
+                key={card.key}
+                className="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-xs"
+              >
+                <span className={`font-label text-label-sm ${card.labelTone}`}>{card.label}</span>
+                <span className={`font-headline text-headline-lg tabular-nums ${card.valueTone}`}>
+                  {stats?.[card.key] ?? 0}
+                </span>
+              </article>
             ))}
           </div>
         )}
 
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-display font-semibold text-gray-900">Recent Activity</h3>
-            <Link to="/faculty/requests" className="text-xs text-primary hover:underline flex items-center gap-1">View all <ArrowRight size={12} /></Link>
+        {/* Recent activity */}
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden">
+          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+            <h3 className="font-title text-title-md text-light-on-surface">Recent Activity</h3>
+            <Link
+              to="/faculty/requests"
+              className="inline-flex items-center gap-1 font-label text-label-lg text-light-primary hover:underline"
+            >
+              <span>View all</span>
+              <ArrowRight size={16} />
+            </Link>
           </div>
+
           {!stats?.requests?.length ? (
-            <p className="text-sm text-gray-400 text-center py-6">No requests yet</p>
+            <p className="font-body text-body-md text-light-on-surface-variant text-center py-10 px-4">
+              No requests yet
+            </p>
           ) : (
-            <div className="space-y-2.5">
-              {stats.requests.slice(0, 5).map((r, i) => (
-                <div key={r.id || i} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-50 last:border-0">
-                  <div className="min-w-0">
-                    <p className="text-sm text-gray-800 font-medium truncate">{r.student?.name || 'Student'}</p>
-                    <p className="text-xs text-gray-400 truncate">{r.institution_name || r.purpose}</p>
+            <div className="divide-y divide-light-outline-variant">
+              {stats.requests.slice(0, 5).map((r, i) => {
+                const status = STATUS_META[r.status] || STATUS_META.withdrawn
+                return (
+                  <div key={r.id || i} className="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+                    <div className="min-w-0">
+                      <p className="font-title text-title-md text-light-on-surface truncate">{r.student?.name || 'Student'}</p>
+                      <p className="font-body text-body-md text-light-on-surface-variant truncate">{r.institution_name || r.purpose}</p>
+                    </div>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm shrink-0 ${status.className}`}>
+                      {status.label}
+                    </span>
                   </div>
-                  <span className={r.status === 'pending' ? 'badge-pending' : r.status === 'approved' ? 'badge-approved' : r.status === 'withdrawn' ? 'badge bg-gray-100 text-gray-600' : 'badge-rejected'}>{r.status}</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </Layout>
   )

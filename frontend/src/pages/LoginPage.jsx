@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import toast from 'react-hot-toast'
 
@@ -34,42 +34,59 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to your GSSS NextStep account"
+      title="Sign in to NextStep"
+      subtitle="Use your GSSS IETW email to access your portal."
       footer={(
         <>
-          New here?{' '}
-          <Link to="/register" className="text-primary font-semibold hover:underline">Create an account</Link>
+          <span>New to NextStep?</span>
+          <Link to="/register" className="font-label text-label-lg text-light-primary hover:underline">Create an account</Link>
         </>
       )}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label className="form-label">Email address</label>
-          <div className="relative">
-            <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input type="email" className="form-input pl-10" placeholder="you@gsss.edu"
-              value={form.email} onChange={e => set('email', e.target.value)} required autoComplete="email" />
-          </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md" noValidate>
+        <div className="flex flex-col gap-gutter-xs">
+          <label htmlFor="login-email" className="font-label text-label-lg text-light-on-surface">Email address</label>
+          <input
+            id="login-email"
+            type="email"
+            className="form-input"
+            placeholder="name@gsssietw.ac.in"
+            value={form.email}
+            onChange={e => set('email', e.target.value)}
+            required
+            autoComplete="email"
+          />
         </div>
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="form-label mb-0">Password</label>
-            <Link to="/forgot-password" className="text-xs text-primary font-semibold hover:underline">Forgot password?</Link>
+
+        <div className="flex flex-col gap-gutter-xs">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <label htmlFor="login-password" className="font-label text-label-lg text-light-on-surface">Password</label>
+            <Link to="/forgot-password" className="font-label text-label-sm text-light-primary hover:underline">Forgot password?</Link>
           </div>
-          <div className="relative">
-            <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input type={showPw ? 'text' : 'password'} className="form-input pl-10 pr-10"
-              placeholder="Your password" value={form.password}
-              onChange={e => set('password', e.target.value)} required autoComplete="current-password" />
-            <button type="button" onClick={() => setShowPw(p => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              aria-label={showPw ? 'Hide password' : 'Show password'}>
-              {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+          <div className="relative flex items-center">
+            <input
+              id="login-password"
+              type={showPw ? 'text' : 'password'}
+              className="form-input pr-11"
+              placeholder="Enter your password"
+              value={form.password}
+              onChange={e => set('password', e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw(p => !p)}
+              className="absolute right-2 inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+              aria-pressed={showPw}
+            >
+              {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
         </div>
-        <button type="submit" disabled={loading} className="btn-primary w-full py-3 mt-1">
+
+        <button type="submit" disabled={loading} className="btn-primary w-full">
           {loading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

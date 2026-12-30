@@ -6,6 +6,7 @@ import {
 import api from '../utils/api'
 import toast from 'react-hot-toast'
 import { batchLabel } from '../constants/academics'
+import { formatDate as formatLongDate } from '../utils/format'
 
 export const OFFER_STATUS = {
   pending: {
@@ -22,7 +23,7 @@ export const OFFER_STATUS = {
   },
   withdrawn: {
     label: 'Withdrawn',
-    className: 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600',
+    className: 'badge-neutral',
   },
 }
 
@@ -31,13 +32,10 @@ export function formatCompensation(offer) {
   if (offer.category === 'Placement') {
     return offer.package_lpa != null ? `${Number(offer.package_lpa)} LPA` : '—'
   }
-  return offer.stipend != null ? `INR ${Number(offer.stipend).toLocaleString('en-IN')}/month` : '—'
+  return offer.stipend != null ? `${Number(offer.stipend).toLocaleString('en-IN')} / month` : '—'
 }
 
-export function formatDate(value) {
-  if (!value) return '—'
-  return new Date(value).toLocaleDateString('en-IN')
-}
+export const formatDate = formatLongDate
 
 function filenameFromDisposition(disposition, fallback) {
   const match = /filename="([^"]+)"/i.exec(disposition || '')
@@ -128,14 +126,14 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${offer.company} offer letter`}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[92vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100">
@@ -160,7 +158,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               aria-label="Close"
             >
               <X size={18} />
@@ -170,7 +168,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
 
         <div className="overflow-y-auto flex-1 p-5 space-y-4 bg-slate-50/40">
           {offer.student && (
-            <div className="rounded-2xl bg-white border border-slate-100 p-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="rounded bg-white border border-slate-100 p-4 flex flex-wrap items-center gap-x-6 gap-y-2">
               <div className="flex items-center gap-2 text-sm text-slate-700">
                 <User size={14} className="text-primary" />
                 <span className="font-medium">{offer.student.name}</span>
@@ -192,7 +190,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
               { icon: CalendarDays, label: 'Submitted on', value: formatDate(offer.created_at) },
               { icon: FileText, label: 'Offer letter', value: offer.has_offer_letter ? 'PDF attached' : 'Not attached' },
             ].map(item => (
-              <div key={item.label} className="rounded-2xl bg-white border border-slate-100 p-3">
+              <div key={item.label} className="rounded bg-white border border-slate-100 p-3">
                 <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-400">
                   <item.icon size={11} /> {item.label}
                 </div>
@@ -202,20 +200,20 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
           </div>
 
           {offer.notes && (
-            <div className="rounded-2xl bg-white border border-slate-100 p-4">
+            <div className="rounded bg-white border border-slate-100 p-4">
               <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1">Notes</p>
               <p className="text-sm text-slate-600 whitespace-pre-wrap">{offer.notes}</p>
             </div>
           )}
 
           {offer.remarks && (
-            <div className={`rounded-2xl border p-4 ${offer.status === 'rejected' ? 'bg-red-50/60 border-red-100' : 'bg-emerald-50/60 border-emerald-100'}`}>
+            <div className={`rounded border p-4 ${offer.status === 'rejected' ? 'bg-red-50/60 border-red-100' : 'bg-emerald-50/60 border-emerald-100'}`}>
               <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Placement Cell remarks</p>
               <p className="text-sm text-slate-700 whitespace-pre-wrap">{offer.remarks}</p>
             </div>
           )}
 
-          <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div className="rounded bg-white border border-slate-200 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
               <p className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                 <FileText size={15} className="text-primary" /> Offer letter PDF
@@ -247,7 +245,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
           </div>
 
           {reviewable && offer.status === 'pending' && (
-            <div className="rounded-2xl border border-primary/15 bg-primary-soft/40 p-4 space-y-3">
+            <div className="rounded border border-primary/15 bg-primary-soft/40 p-4 space-y-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Placement Cell verification</p>
                 <p className="text-xs text-slate-500 mt-1">Check the details and offer letter PDF, then verify the offer or send it back with a remark.</p>
@@ -265,7 +263,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
                   type="button"
                   onClick={() => decide('rejected')}
                   disabled={!!deciding}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-200 text-red-600 bg-white hover:bg-red-50 disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded border border-red-200 text-red-600 bg-white hover:bg-red-50 disabled:opacity-50"
                 >
                   {deciding === 'rejected' ? <Loader2 size={13} className="animate-spin" /> : <XCircle size={13} />}
                   {deciding === 'rejected' ? 'Saving…' : 'Needs attention'}
@@ -274,7 +272,7 @@ export default function OfferLetterModal({ offer, onClose, onUpdated, reviewable
                   type="button"
                   onClick={() => decide('approved')}
                   disabled={!!deciding}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {deciding === 'approved' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle size={13} />}
                   {deciding === 'approved' ? 'Verifying…' : 'Verify offer'}

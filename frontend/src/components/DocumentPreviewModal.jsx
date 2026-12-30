@@ -95,14 +95,14 @@ export default function DocumentPreviewModal({ request, kind, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Document preview"
     >
       <div
-        className="w-full max-w-5xl max-h-[94vh] flex flex-col bg-white rounded-3xl shadow-2xl overflow-hidden"
+        className="w-full max-w-5xl max-h-[94vh] flex flex-col bg-white rounded-md shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100 shrink-0">
@@ -125,7 +125,7 @@ export default function DocumentPreviewModal({ request, kind, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               aria-label="Close preview"
             >
               <X size={18} />
@@ -142,7 +142,7 @@ export default function DocumentPreviewModal({ request, kind, onClose }) {
               </div>
             )}
             {!loading && error && (
-              <div className="max-w-sm mx-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-start gap-2">
+              <div className="max-w-sm mx-4 rounded border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-start gap-2">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -172,7 +172,7 @@ export default function DocumentPreviewModal({ request, kind, onClose }) {
                     : roleLabel(doc.uploaded_by_role || 'student')],
                   ['Uploaded at', formatDateTime(doc.uploaded_at)],
                 ].map(([label, value]) => (
-                  <div key={label} className="bg-slate-50 rounded-xl px-3 py-2">
+                  <div key={label} className="bg-slate-50 rounded px-3 py-2">
                     <dt className="text-[10px] uppercase tracking-wide text-slate-400">{label}</dt>
                     <dd className="text-slate-800 font-medium mt-0.5 break-words whitespace-pre-wrap">{value || '—'}</dd>
                   </div>

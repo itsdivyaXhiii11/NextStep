@@ -36,7 +36,7 @@ export default function StudentProfile() {
       <div className="max-w-md space-y-4">
         <div className="card p-5">
           <div className="flex items-center gap-4 mb-5">
-            <div className="w-14 h-14 rounded-2xl bg-primary-soft flex items-center justify-center">
+            <div className="w-14 h-14 rounded bg-primary-soft flex items-center justify-center">
               <span className="font-display text-2xl text-primary font-semibold">{user?.name?.[0]}</span>
             </div>
             <div>
@@ -51,7 +51,7 @@ export default function StudentProfile() {
               { label: 'Batch',  value: batchLabel(user?.batch) },
               { label: 'Role',   value: user?.role },
             ].map(f => (
-              <div key={f.label} className="bg-gray-50 rounded-xl px-3 py-2.5">
+              <div key={f.label} className="bg-gray-50 rounded px-3 py-2.5">
                 <p className="text-xs text-gray-400">{f.label}</p>
                 <p className="font-medium text-gray-800 mt-0.5">{f.value || '—'}</p>
               </div>

@@ -1,30 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  GraduationCap, FileText, Users, ArrowRight, Building2, CheckCircle2,
-  FileCheck2, TrendingUp,
+  ArrowRight, ArrowUpRight, BadgeCheck, ClipboardCheck, FileCheck2, FileText,
+  GraduationCap, Menu, ShieldCheck, UserRound, X,
 } from 'lucide-react'
 import api from '../utils/api'
 import campusImg from '../assets/gsss-campus.jpg'
+import { formatNumber } from '../utils/format'
 
-function StatCard({ icon: Icon, label, value, tone }) {
-  return (
-    <div className="flex items-center gap-3 sm:gap-4 px-3 sm:px-6 first:pl-0 last:pr-0">
-      <div className={`hidden sm:flex w-11 h-11 rounded-2xl items-center justify-center shrink-0 ${tone}`}>
-        <Icon size={19} />
-      </div>
-      <div>
-        <p className="text-2xl sm:text-3xl font-display font-semibold text-slate-900 leading-none">
-          {value === null || value === undefined ? <span className="text-slate-200">—</span> : value}
-        </p>
-        <p className="text-[11px] sm:text-sm text-slate-500 mt-1.5">{label}</p>
-      </div>
-    </div>
-  )
-}
+const ROLE_LIST = [
+  { label: 'Student', dot: 'bg-role-student' },
+  { label: 'Faculty', dot: 'bg-role-faculty' },
+  { label: 'Coordinator', dot: 'bg-role-coordinator' },
+  { label: 'Admin', dot: 'bg-role-admin' },
+]
 
 export default function LandingPage() {
   const [stats, setStats] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // Real counts from the database — no hardcoded or random numbers.
   useEffect(() => {
@@ -35,223 +28,276 @@ export default function LandingPage() {
     return () => { cancelled = true }
   }, [])
 
-  const statCards = [
-    { label: 'Letters Generated', value: stats ? Number(stats.letters || 0).toLocaleString('en-IN') : null, icon: FileCheck2, tone: 'bg-primary-soft text-primary' },
-    { label: 'Students Helped',   value: stats ? Number(stats.students || 0).toLocaleString('en-IN') : null, icon: Users,        tone: 'bg-emerald-50 text-emerald-600' },
-    { label: 'Approval Rate',     value: stats ? `${stats.approvalRate || 0}%` : null,                                   icon: TrendingUp,   tone: 'bg-amber-50 text-amber-600' },
+  const statItems = [
+    { label: 'Letters Generated', value: stats ? formatNumber(stats.letters || 0) : '—' },
+    { label: 'Students Helped', value: stats ? formatNumber(stats.students || 0) : '—' },
+    { label: 'Approval Rate', value: stats ? `${stats.approvalRate ?? 0}%` : '—' },
   ]
 
   const roleCards = [
     {
-      role: 'Student', icon: GraduationCap,
-      tone: 'from-primary to-indigo-400', soft: 'bg-indigo-50 text-primary',
-      desc: 'Request faculty LORs for higher studies and research, or submit placement and internship offers directly to the placement cell.',
-      count: stats ? `${stats.students} active student${stats.students === 1 ? '' : 's'}` : '',
-      to: '/register',
+      role: 'Student',
+      icon: UserRound,
+      count: stats ? `${formatNumber(stats.students || 0)} active` : '— active',
+      iconTone: 'bg-role-student-container text-role-student',
+      countTone: 'text-role-student',
+      borderTone: 'hover:border-role-student focus-visible:ring-role-student',
+      arrowTone: 'text-role-student',
+      to: '/login?role=student',
     },
     {
-      role: 'Faculty', icon: FileText,
-      tone: 'from-amber-500 to-orange-400', soft: 'bg-amber-50 text-amber-600',
-      desc: 'Review assigned requests, draft letters from templates and approve with one click.',
-      count: stats ? `${stats.faculty} active faculty` : '',
-      to: '/register',
+      role: 'Faculty',
+      icon: BadgeCheck,
+      count: stats ? `${formatNumber(stats.faculty || 0)} active` : '— active',
+      iconTone: 'bg-role-faculty-container text-role-faculty',
+      countTone: 'text-role-faculty',
+      borderTone: 'hover:border-role-faculty focus-visible:ring-role-faculty',
+      arrowTone: 'text-role-faculty',
+      to: '/login?role=faculty',
     },
     {
-      role: 'Coordinator', icon: Users,
-      tone: 'from-emerald-600 to-teal-400', soft: 'bg-emerald-50 text-emerald-700',
-      desc: 'Manage department LORs, run the Placement & Internship Cell and export reports in one place.',
-      count: stats ? `${stats.coordinators} coordinator${stats.coordinators === 1 ? '' : 's'}` : '',
-      to: '/login',
+      role: 'Coordinator',
+      icon: ClipboardCheck,
+      count: stats ? `${formatNumber(stats.coordinators || 0)} active` : '— active',
+      iconTone: 'bg-role-coordinator-container text-role-coordinator',
+      countTone: 'text-role-coordinator',
+      borderTone: 'hover:border-role-coordinator focus-visible:ring-role-coordinator',
+      arrowTone: 'text-role-coordinator',
+      to: '/login?role=coordinator',
     },
-  ]
-
-  const steps = [
-    { n: '01', title: 'Submit your request', desc: 'Pick your faculty, add your SOP and resume, and submit in under three minutes.' },
-    { n: '02', title: 'Faculty reviews', desc: 'Your faculty receives an instant notification and can approve or decline with remarks.' },
-    { n: '03', title: 'PDF is generated', desc: 'On approval, a polished LOR PDF is generated automatically and stored securely.' },
-    { n: '04', title: 'Update your outcome', desc: 'Placed or admitted? Update your outcome so the college can track your success.' },
   ]
 
   return (
-    <div className="min-h-screen font-body overflow-x-hidden">
-
-      {/* Navigation */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#14123A]/90 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-950/40">
-              <GraduationCap size={18} className="text-white" />
-            </div>
-            <div className="leading-tight">
-              <p className="font-display font-semibold text-white tracking-tight">NextStep</p>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-indigo-200/70">GSSS IETW</p>
-            </div>
+    <div className="min-h-screen flex flex-col bg-light-surface font-body text-light-on-surface">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin h-14 flex items-center justify-between gap-gutter-md">
+          <Link
+            to="/"
+            className="flex items-center gap-gutter-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          >
+            <span className="w-8 h-8 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <ArrowUpRight size={18} strokeWidth={2.2} />
+            </span>
+            <span className="flex items-baseline gap-gutter-sm">
+              <span className="font-title text-title-md text-light-on-surface leading-none">NextStep</span>
+              <span className="font-mono text-mono-md text-light-on-surface-variant">GSSS IETW</span>
+            </span>
           </Link>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link to="/login" className="text-sm font-medium text-indigo-100/80 hover:text-white px-3 py-2 transition-colors">Sign in</Link>
-            <Link to="/register" className="inline-flex items-center gap-1.5 bg-white text-primary text-sm font-semibold px-4 py-2 rounded-2xl shadow-lg shadow-black/10 hover:-translate-y-0.5 transition-all">
-              Get started <ArrowRight size={14} />
+
+          <nav className="hidden md:flex items-center gap-gutter-sm" aria-label="Primary actions">
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[36px] rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+            >
+              Sign in
             </Link>
-          </div>
+            <Link
+              to="/register"
+              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[36px] rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+            >
+              Get started
+            </Link>
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen(o => !o)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu-drawer"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors"
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
-      </header>
 
-      {/* Hero with campus image */}
-      <section className="relative overflow-hidden bg-[#14123A] text-white">
-        <div className="absolute -top-32 -right-24 w-[30rem] h-[30rem] rounded-full bg-primary/40 blur-3xl" />
-        <div className="absolute -bottom-40 -left-24 w-[26rem] h-[26rem] rounded-full bg-fuchsia-500/20 blur-3xl" />
-        <div className="absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '28px 28px' }} />
-
-        <div className="relative max-w-6xl mx-auto px-5 sm:px-6 pt-14 pb-24 lg:pt-20 lg:pb-32 grid lg:grid-cols-[1.05fr_0.95fr] gap-12 lg:gap-14 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/10 text-indigo-100 text-xs font-medium px-3.5 py-2 rounded-full mb-6 backdrop-blur">
-              <Building2 size={13} className="text-amber-300" />
-              GSSS Institute of Engineering &amp; Technology for Women, Mysuru
-            </div>
-            <h1 className="font-display text-4xl sm:text-5xl xl:text-[3.65rem] font-semibold leading-[1.08] tracking-tight mb-5">
-              Your recommendation letter,{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-300">sorted.</span>
-            </h1>
-            <p className="text-base sm:text-lg text-indigo-100/80 max-w-xl leading-relaxed mb-8">
-              One streamlined place for students, faculty and coordinators to request, review and deliver Letters of Recommendation.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to="/register" className="inline-flex items-center gap-2 bg-white text-primary font-semibold px-6 py-3.5 rounded-2xl shadow-xl shadow-black/25 hover:-translate-y-0.5 transition-all">
-                Request your LOR <ArrowRight size={17} />
-              </Link>
-              <Link to="/login" className="inline-flex items-center gap-2 border border-white/20 bg-white/5 text-white font-semibold px-6 py-3.5 rounded-2xl hover:bg-white/10 transition-all">
+        {menuOpen && (
+          <div id="mobile-menu-drawer" className="md:hidden border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md">
+            <div className="flex flex-col gap-gutter-sm">
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm min-h-[40px] rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
                 Sign in
               </Link>
+              <Link
+                to="/register"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm min-h-[40px] rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg"
+              >
+                Get started
+              </Link>
             </div>
-            <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs sm:text-sm text-indigo-200/80">
-              {['Students', 'Faculty', 'Coordinators & Admin'].map(item => (
-                <span key={item} className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-300" /> {item}
-                </span>
+          </div>
+        )}
+      </header>
+
+      <main className="flex-1">
+        {/* Hero + campus image card */}
+        <section className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-12 lg:py-section">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
+            <div className="lg:col-span-6 flex flex-col items-start gap-gutter-md">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm"
+              >
+                <GraduationCap size={14} className="text-light-primary" />
+                GSSS IETW · Mysuru
+              </span>
+
+              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance">
+                Academic LORs and placement verification, in one portal.
+              </h1>
+
+              <p className="font-body text-body-md text-light-on-surface-variant max-w-prose text-pretty">
+                Official LOR requests and direct Placement Cell verification for GSSS IETW.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                <Link
+                  to="/student/new"
+                  className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[40px] rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+                >
+                  <FileText size={18} />
+                  Request LOR
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[40px] rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+                >
+                  Sign in
+                </Link>
+              </div>
+
+              <div className="pt-gutter-sm flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-xs border-t border-light-outline-variant w-full">
+                {ROLE_LIST.map(role => (
+                  <span key={role.label} className="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant">
+                    <span className={`w-2 h-2 rounded-full ${role.dot}`} aria-hidden="true" />
+                    {role.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-xs shadow-sm">
+                <img
+                  src={campusImg}
+                  alt="GSSS IETW campus building in warm morning sunlight"
+                  className="w-full h-56 md:h-64 object-cover rounded-sm"
+                />
+                <div className="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm">
+                    <ShieldCheck size={18} className="text-light-primary" />
+                    <span className="font-label text-label-lg text-light-on-surface">Two-Track Campus Workflow</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-status-approved-container text-status-approved font-label text-label-sm">
+                    <FileCheck2 size={14} />
+                    Instant PDF on approval
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Live statistics strip */}
+        <section className="border-y border-light-outline-variant bg-light-surface-container-lowest" aria-label="Campus statistics">
+          <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              {statItems.map((item, index) => (
+                <div
+                  key={item.label}
+                  className={`flex items-baseline justify-between sm:justify-start sm:gap-gutter-md ${
+                    index > 0 ? 'sm:border-l sm:border-light-outline-variant sm:pl-gutter-lg' : ''
+                  }`}
+                >
+                  <span className="font-headline text-headline-md text-light-primary tabular-nums">{item.value}</span>
+                  <span className="font-label text-label-lg text-light-on-surface">{item.label}</span>
+                </div>
               ))}
             </div>
           </div>
+        </section>
 
-          <div className="relative">
-            <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-tr from-primary/40 via-fuchsia-500/20 to-amber-300/20 blur-2xl" />
-            <div className="relative rounded-[2rem] border border-white/15 bg-white/10 p-2 shadow-2xl shadow-black/40 backdrop-blur">
-              <div className="relative rounded-[1.55rem] overflow-hidden aspect-[4/3] bg-slate-900">
-                <img
-                  src={campusImg}
-                  alt="GSSS Institute of Engineering & Technology for Women campus building in Mysuru"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/5 to-transparent" />
-                <div className="absolute top-4 right-4 bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-medium text-white px-3 py-1.5 rounded-full">
-                  Campus · Mysuru
-                </div>
-                <div className="absolute left-3 right-3 bottom-3 sm:left-4 sm:right-4 sm:bottom-4 rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/10 px-4 py-3">
-                  <p className="font-display text-sm sm:text-[15px] font-semibold text-white leading-snug">GSSS Institute of Engineering &amp; Technology for Women</p>
-                  <p className="text-[11px] sm:text-xs text-indigo-100/75 mt-1">KRS Road, Metagalli, Mysuru, Karnataka</p>
-                </div>
+        {/* Two tracks */}
+        <section className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-lg">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+            <article className="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm text-role-student">Higher Studies &amp; Research</span>
+                <h2 className="font-title text-title-md text-light-on-surface">Faculty LOR</h2>
               </div>
-            </div>
-
-            <div className="hidden sm:flex absolute -bottom-5 -left-5 items-center gap-3 bg-white text-slate-900 rounded-2xl px-4 py-3 shadow-2xl shadow-black/30 border border-white/70">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <FileCheck2 size={17} />
-              </div>
-              <div>
-                <p className="text-xs font-semibold leading-tight">Paperless LOR workflow</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Submit, approve, download</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Live stats */}
-      <section className="relative z-10 max-w-5xl mx-auto px-5 sm:px-6 -mt-12 sm:-mt-14">
-        <div className="card p-6 sm:p-7 grid grid-cols-3 divide-x divide-slate-100">
-          {statCards.map(s => <StatCard key={s.label} {...s} />)}
-        </div>
-      </section>
-
-      {/* Roles */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-6 py-16 sm:py-20">
-        <div className="max-w-2xl mb-9">
-          <p className="text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">Built for everyone</p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">One workflow. Three roles. Zero paperwork.</h2>
-        </div>
-        <div className="grid md:grid-cols-3 gap-5">
-          {roleCards.map(item => (
-            <Link key={item.role} to={item.to}
-              className="group relative card p-6 overflow-hidden hover:-translate-y-1 hover:shadow-glow transition-all duration-300">
-              <div className={`absolute -top-16 -right-16 w-40 h-40 rounded-full bg-gradient-to-br ${item.tone} opacity-[0.08] blur-2xl group-hover:opacity-[0.16] transition-opacity`} />
-              <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center mb-5 ${item.soft}`}>
-                <item.icon size={21} />
-              </div>
-              <h3 className="relative font-display text-lg font-semibold text-slate-900 mb-2">{item.role}</h3>
-              <p className="relative text-sm text-slate-500 leading-relaxed mb-5">{item.desc}</p>
-              <div className="relative flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-400">{item.count || '\u00A0'}</span>
-                <span className={`w-8 h-8 rounded-full flex items-center justify-center ${item.soft} group-hover:translate-x-0.5 transition-transform`}>
-                  <ArrowRight size={14} />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="bg-white/65 border-y border-slate-200/60">
-        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-16 sm:py-20">
-          <div className="max-w-2xl mb-9">
-            <p className="text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">How it works</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">From request to signed PDF in four clear steps.</h2>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {steps.map(step => (
-              <div key={step.n} className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-sm hover:shadow-soft transition-shadow">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary to-primary-light text-white font-display font-semibold text-sm flex items-center justify-center shadow-glow mb-5">
-                  {step.n}
-                </div>
-                <h3 className="font-display font-semibold text-slate-900 mb-1.5">{step.title}</h3>
-                <p className="text-sm text-slate-500 leading-relaxed">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Call to action */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-6 py-14 sm:py-16">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-r from-primary-dark via-primary to-indigo-500 p-8 sm:p-10 text-white shadow-glow">
-          <div className="absolute -top-24 -right-16 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
-          <div className="absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
-          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Ready to request your LOR?</h2>
-              <p className="text-sm sm:text-base text-indigo-100/85 mt-2 max-w-xl">Create an account, pick your faculty and track every step in one place.</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link to="/register" className="inline-flex items-center gap-2 bg-white text-primary font-semibold px-5 py-3 rounded-2xl hover:-translate-y-0.5 transition-all">
-                Get started <ArrowRight size={16} />
+              <Link
+                to="/student/new"
+                className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant font-label text-label-lg text-light-primary hover:border-light-primary transition-colors duration-state-change shrink-0"
+              >
+                Request LOR
+                <ArrowRight size={16} />
               </Link>
-              <Link to="/login" className="inline-flex items-center border border-white/25 bg-white/5 text-white font-semibold px-5 py-3 rounded-2xl hover:bg-white/10 transition-all">
-                Sign in
+            </article>
+
+            <article className="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-sm text-role-coordinator">No LOR Required</span>
+                <h2 className="font-title text-title-md text-light-on-surface">Placement &amp; Internship Cell</h2>
+              </div>
+              <Link
+                to="/student/placements"
+                className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant font-label text-label-lg text-role-coordinator hover:border-role-coordinator transition-colors duration-state-change shrink-0"
+              >
+                Submit Offer
+                <ArrowRight size={16} />
               </Link>
+            </article>
+          </div>
+        </section>
+
+        {/* Role portals */}
+        <section className="bg-light-surface-container-low border-t border-light-outline-variant py-gutter-xl">
+          <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+              {roleCards.map(card => (
+                <Link
+                  key={card.role}
+                  to={card.to}
+                  className={`h-full group bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-md flex items-center justify-between gap-gutter-md focus-visible:outline-none focus-visible:ring-2 transition-colors duration-state-change ${card.borderTone}`}
+                >
+                  <div className="flex items-center gap-gutter-sm">
+                    <span className={`inline-flex items-center justify-center w-9 h-9 rounded-sm shrink-0 ${card.iconTone}`}>
+                      <card.icon size={18} />
+                    </span>
+                    <div className="flex flex-col">
+                      <h3 className="font-title text-title-md text-light-on-surface">{card.role}</h3>
+                      <span className={`font-mono text-mono-md tabular-nums ${card.countTone}`}>{card.count}</span>
+                    </div>
+                  </div>
+                  <ArrowRight size={18} className={`${card.arrowTone} group-hover:translate-x-0.5 transition-transform duration-state-change`} />
+                </Link>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/70 bg-white/50 px-5 py-7">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-primary to-primary-light flex items-center justify-center">
-              <GraduationCap size={14} className="text-white" />
-            </div>
-            <span className="font-display font-semibold text-slate-700">NextStep</span>
+      <footer className="bg-light-surface-container-lowest border-t border-light-outline-variant">
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <span className="font-title text-title-md text-light-on-surface">NextStep</span>
+            <span className="font-body text-body-md text-light-on-surface-variant">
+              · GSSS Institute of Engineering and Technology for Women, Mysuru
+            </span>
           </div>
-          <p>© 2026 GSSS NextStep · GSSS Institute of Engineering &amp; Technology for Women, Mysuru</p>
+
+          <nav className="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-sm" aria-label="Footer links">
+            <Link to="/login" className="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors">Sign in</Link>
+            <Link to="/register" className="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors">Register</Link>
+            <Link to="/student" className="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors">Student Portal</Link>
+            <Link to="/student/placements" className="font-label text-label-lg text-light-on-surface-variant hover:text-light-primary transition-colors">Placement Cell</Link>
+          </nav>
         </div>
       </footer>
     </div>

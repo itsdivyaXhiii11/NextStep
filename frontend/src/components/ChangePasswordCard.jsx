@@ -51,7 +51,7 @@ export default function ChangePasswordCard() {
   return (
     <div className="card p-5">
       <div className="flex items-start gap-3 mb-4">
-        <div className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded bg-primary-soft text-primary flex items-center justify-center shrink-0">
           <KeyRound size={16} />
         </div>
         <div>
@@ -63,7 +63,7 @@ export default function ChangePasswordCard() {
       </div>
 
       {error && (
-        <div className="mb-3 rounded-2xl border border-rose-100 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-700" role="alert">
+        <div className="mb-3 rounded border border-rose-100 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-700" role="alert">
           {error}
         </div>
       )}

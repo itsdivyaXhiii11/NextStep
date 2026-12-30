@@ -1,15 +1,57 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { LogOut, Menu, X, GraduationCap, Bell, CheckCheck } from 'lucide-react'
+import { LogOut, Menu, X, Bell, CheckCheck, ArrowUpRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../utils/api'
+import { initials as getInitials } from '../utils/format'
 
 const ROLE_HOME = {
   student: '/student/requests',
   faculty: '/faculty/requests',
   coordinator: '/coordinator/requests',
   admin: '/admin',
+}
+
+const ROLE_THEME = {
+  student: {
+    label: 'Student',
+    avatar: 'bg-role-student-container text-role-student',
+    chip: 'bg-role-student-container text-role-student',
+    navActive: 'bg-role-student-container text-role-student',
+  },
+  faculty: {
+    label: 'Faculty',
+    avatar: 'bg-role-faculty-container text-role-faculty',
+    chip: 'bg-role-faculty-container text-role-faculty',
+    navActive: 'bg-role-faculty-container text-role-faculty',
+  },
+  coordinator: {
+    label: 'Coordinator',
+    avatar: 'bg-role-coordinator-container text-role-coordinator',
+    chip: 'bg-role-coordinator-container text-role-coordinator',
+    navActive: 'bg-role-coordinator-container text-role-coordinator',
+  },
+  admin: {
+    label: 'Admin',
+    avatar: 'bg-role-admin-container text-role-admin',
+    chip: 'bg-role-admin-container text-role-admin',
+    navActive: 'bg-role-admin-container text-role-admin',
+  },
+}
+
+const STATUS_LABEL = {
+  active: 'Active',
+  pending: 'Pending approval',
+  readonly: 'Read only',
+  deactivated: 'Deactivated',
+}
+
+function departmentLabel(user) {
+  if (!user) return ''
+  if (user.role === 'admin') return 'Administration'
+  if (user.role === 'student') return `${user.branch || 'CSE'} Department`
+  return user.department ? `${user.department} Department` : 'Department'
 }
 
 export default function Layout({ children, navItems, title }) {
@@ -22,13 +64,11 @@ export default function Layout({ children, navItems, title }) {
   const bellRef = useRef(null)
 
   const unreadCount = notifications.filter(n => !n.read).length
-  const initials = (user?.name || 'User')
-    .split(' ')
-    .filter(Boolean)
-    .map(part => part[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()
+  const initials = getInitials(user?.name)
+  const roleKey = user?.role || 'student'
+  const theme = ROLE_THEME[roleKey] || ROLE_THEME.student
+  const profileItem = navItems.find(item => item.to.endsWith('/profile'))
+  const mainNav = navItems.filter(item => !item.to.endsWith('/profile'))
 
   async function loadNotifications() {
     try {
@@ -56,6 +96,11 @@ export default function Layout({ children, navItems, title }) {
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [])
+
+  // Close the mobile drawer whenever the route changes
+  useEffect(() => {
+    setOpen(false)
+  }, [location.pathname])
 
   async function handleLogout() {
     await logout()
@@ -114,124 +159,181 @@ export default function Layout({ children, navItems, title }) {
   }
 
   return (
-    <div className="min-h-screen flex">
-      {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-[#14123A] text-white flex flex-col overflow-hidden transition-transform duration-300
-        ${open ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
-        <div className="absolute -top-24 -left-20 w-72 h-72 rounded-full bg-primary/35 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-28 -right-20 w-72 h-72 rounded-full bg-fuchsia-500/15 blur-3xl pointer-events-none" />
+    <div className="min-h-screen flex bg-light-surface font-body text-light-on-surface">
+      {/* Mobile backdrop */}
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-light-scrim/40 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-        <div className="relative z-10 flex flex-col h-full">
+      {/* Left Sidebar (260px) */}
+      <aside
+        id="app-sidebar"
+        aria-label={`${theme.label} portal navigation`}
+        className={`fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 flex flex-col justify-between
+          bg-light-surface-container-lowest border-r border-light-outline-variant
+          transition-transform duration-surface-enter ease-surface-enter
+          lg:sticky lg:top-0 lg:h-screen lg:translate-x-0
+          ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex flex-col gap-gutter-md p-gutter-md min-h-0 overflow-y-auto">
           {/* Brand */}
-          <div className="flex items-center justify-between gap-3 px-5 py-5 border-b border-white/10">
-            <Link to="/" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-950/40">
-                <GraduationCap size={19} className="text-white" />
-              </div>
-              <div className="leading-tight">
-                <p className="font-display text-base font-semibold text-white tracking-tight">NextStep</p>
-                <p className="text-[10px] uppercase tracking-[0.18em] text-indigo-200/70">GSSS IETW</p>
-              </div>
+          <div className="flex items-center justify-between gap-gutter-sm px-gutter-xs py-gutter-xs">
+            <Link
+              to="/"
+              className="flex items-center gap-gutter-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+            >
+              <span className="w-8 h-8 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+                <ArrowUpRight size={18} strokeWidth={2.2} />
+              </span>
+              <span className="flex flex-col leading-none">
+                <span className="font-title text-title-md text-light-on-surface">NextStep</span>
+                <span className="font-mono text-mono-md text-light-on-surface-variant mt-0.5">GSSS IETW</span>
+              </span>
             </Link>
-            <button onClick={() => setOpen(false)} className="lg:hidden p-1.5 rounded-xl text-indigo-200 hover:bg-white/10">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close navigation menu"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors"
+            >
               <X size={18} />
             </button>
           </div>
 
           {/* User card */}
-          <div className="mx-4 mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.07] border border-white/10 px-3.5 py-3 backdrop-blur">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-400 to-fuchsia-400 flex items-center justify-center text-sm font-semibold text-white shrink-0 shadow-lg shadow-indigo-950/30">
+          <div className="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex items-center gap-gutter-sm">
+            <div className={`w-9 h-9 rounded-full ${theme.avatar} flex items-center justify-center font-label text-label-lg shrink-0`}>
               {initials}
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
-              <p className="text-[11px] text-indigo-200/70 capitalize mt-0.5">
-                {user?.status === 'pending' ? 'Pending approval' : user?.role}
-              </p>
+            <div className="min-w-0 flex-1 flex flex-col">
+              <span className="font-label text-label-lg text-light-on-surface truncate">{user?.name}</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full ${theme.chip} font-label text-label-sm`}>
+                  {theme.label}
+                </span>
+                <span className="font-mono text-mono-md text-light-on-surface-variant truncate">
+                  {STATUS_LABEL[user?.status] || 'Active'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Nav */}
-          <p className="px-6 mt-6 mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-indigo-200/45">Menu</p>
-          <nav className="flex-1 px-3 pb-3 space-y-1 overflow-y-auto">
-            {navItems.map(item => (
-              <Link key={item.to} to={item.to}
-                className={`sidebar-link ${location.pathname === item.to ? 'active' : ''}`}
-                onClick={() => setOpen(false)}>
-                <item.icon size={17} />
-                {item.label}
-              </Link>
-            ))}
+          {/* Navigation */}
+          <nav className="flex flex-col gap-gutter-xs" aria-label="Primary">
+            {mainNav.map(item => {
+              const active = location.pathname === item.to
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                    active
+                      ? theme.navActive
+                      : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface'
+                  }`}
+                >
+                  <item.icon size={18} strokeWidth={active ? 2.2 : 1.8} className="shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              )
+            })}
           </nav>
+        </div>
 
-          {/* Logout */}
-          <div className="relative z-10 p-3 border-t border-white/10">
-            <button onClick={handleLogout}
-              className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-2xl text-sm font-medium text-rose-200 hover:bg-rose-500/15 hover:text-rose-100 transition-all duration-150">
-              <LogOut size={17} />
-              Sign out
-            </button>
-            <p className="px-3.5 pt-2 pb-1 text-[10px] text-indigo-200/40">GSSS NextStep · LOR Portal</p>
-          </div>
+        {/* Bottom navigation */}
+        <div className="p-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+          {profileItem && (
+            <Link
+              to={profileItem.to}
+              onClick={() => setOpen(false)}
+              className={`flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                location.pathname === profileItem.to
+                  ? theme.navActive
+                  : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface'
+              }`}
+            >
+              <profileItem.icon size={18} strokeWidth={1.8} />
+              <span>Profile</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded-sm font-label text-label-lg text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-status-rejected transition-colors duration-state-change w-full text-left"
+          >
+            <LogOut size={18} strokeWidth={1.8} />
+            <span>Sign out</span>
+          </button>
         </div>
       </aside>
 
-      {/* Overlay */}
-      {open && <div className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />}
-
-      {/* Main */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-xl border-b border-slate-200/70 px-4 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => setOpen(true)} className="lg:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-600">
+      {/* Main column */}
+      <div className="flex-1 flex flex-col min-h-screen min-w-0">
+        {/* Top bar (64px) */}
+        <header className="sticky top-0 z-30 h-16 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md md:px-page-margin flex items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low shrink-0 transition-colors"
+            >
               <Menu size={20} />
             </button>
-            <div className="min-w-0">
-              <p className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Portal</p>
-              <h1 className="font-display text-lg sm:text-xl font-semibold text-slate-900 truncate">{title}</h1>
-            </div>
+            <h1 className="font-title text-title-lg text-light-on-surface truncate">{title}</h1>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-gutter-sm shrink-0">
+            <span className={`hidden sm:inline-flex items-center px-3 py-1 rounded-full ${theme.chip} font-label text-label-sm whitespace-nowrap`}>
+              {departmentLabel(user)}
+            </span>
+
             {/* Notification bell */}
             <div className="relative" ref={bellRef}>
               <button
                 type="button"
-                aria-label="Notifications"
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
                 onClick={() => {
                   setBellOpen(o => !o)
                   if (!bellOpen) loadNotifications()
                 }}
-                className="p-2.5 rounded-2xl border border-slate-200/80 bg-white hover:border-primary/30 hover:text-primary text-slate-500 relative transition-all shadow-sm">
-                <Bell size={17} />
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change"
+              >
+                <Bell size={19} strokeWidth={1.9} />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center ring-2 ring-white">
+                  <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-light-secondary text-light-on-secondary font-mono text-[11px] font-semibold flex items-center justify-center tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 mt-2.5 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-3xl shadow-2xl shadow-slate-900/10 border border-slate-200/80 overflow-hidden z-50">
-                  <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50/60">
-                    <p className="text-sm font-semibold text-slate-900">Notifications</p>
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-light-surface-container-lowest rounded border border-light-outline-variant shadow-xl overflow-hidden z-50">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-light-outline-variant bg-light-surface-container-low">
+                    <p className="font-label text-label-lg text-light-on-surface">Notifications</p>
                     <button
                       type="button"
                       onClick={markAllRead}
                       disabled={!unreadCount}
-                      className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline disabled:text-slate-300 disabled:no-underline">
+                      className="flex items-center gap-1 font-label text-label-sm text-light-primary hover:underline disabled:text-light-on-surface-variant/40 disabled:no-underline"
+                    >
                       <CheckCheck size={13} /> Mark all read
                     </button>
                   </div>
 
                   <div className="max-h-96 overflow-y-auto">
                     {notifications.length === 0 ? (
-                      <div className="py-10 text-center">
-                        <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                      <div className="py-10 text-center px-4">
+                        <div className="w-10 h-10 rounded-sm bg-light-surface-container-low text-light-on-surface-variant flex items-center justify-center mx-auto mb-2">
                           <Bell size={17} />
                         </div>
-                        <p className="text-sm text-slate-400">No notifications yet</p>
+                        <p className="font-body text-body-md text-light-on-surface-variant">No notifications yet</p>
                       </div>
                     ) : (
                       notifications.map(n => (
@@ -239,14 +341,25 @@ export default function Layout({ children, navItems, title }) {
                           key={n.id}
                           type="button"
                           onClick={() => openNotification(n)}
-                          className={`w-full text-left px-4 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors flex gap-3 ${n.read ? '' : 'bg-primary-soft/45'}`}>
-                          <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.read ? 'bg-transparent' : 'bg-primary'}`} />
+                          className={`w-full text-left px-4 py-3 border-b border-light-outline-variant/60 last:border-0 hover:bg-light-surface-container-low transition-colors flex gap-3 ${
+                            n.read ? '' : 'bg-light-surface-container-low/60'
+                          }`}
+                        >
+                          <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.read ? 'bg-transparent' : 'bg-light-secondary'}`} />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-start justify-between gap-2">
-                              <span className={`text-xs ${n.read ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>{n.title}</span>
-                              <span className="text-[10px] text-slate-400 shrink-0 mt-0.5">{formatWhen(n.created_at)}</span>
+                              <span className={`font-body text-body-md ${n.read ? 'text-light-on-surface-variant' : 'font-semibold text-light-on-surface'}`}>
+                                {n.title}
+                              </span>
+                              <span className="font-mono text-[11px] text-light-on-surface-variant shrink-0 mt-0.5">
+                                {formatWhen(n.created_at)}
+                              </span>
                             </span>
-                            {n.message && <span className="block text-xs text-slate-500 mt-0.5 line-clamp-2">{n.message}</span>}
+                            {n.message && (
+                              <span className="block font-body text-body-md text-light-on-surface-variant mt-0.5 line-clamp-2">
+                                {n.message}
+                              </span>
+                            )}
                           </span>
                         </button>
                       ))
@@ -255,20 +368,10 @@ export default function Layout({ children, navItems, title }) {
                 </div>
               )}
             </div>
-
-            <div className="hidden sm:flex items-center gap-2.5 pl-2">
-              <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-primary to-fuchsia-500 flex items-center justify-center text-xs font-semibold text-white shadow-glow">
-                {initials}
-              </div>
-              <div className="hidden md:block leading-tight max-w-[130px]">
-                <p className="text-xs font-semibold text-slate-800 truncate">{user?.name}</p>
-                <p className="text-[10px] text-slate-400 capitalize">{user?.role}</p>
-              </div>
-            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
           {children}
         </main>
       </div>

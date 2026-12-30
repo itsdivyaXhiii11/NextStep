@@ -81,8 +81,8 @@ export default function LetterEditor({ request, onDone }) {
 
       {loading && !letter ? (
         <div className="space-y-2">
-          <div className="h-9 rounded-xl bg-white animate-pulse" />
-          <div className="h-56 rounded-xl bg-white animate-pulse" />
+          <div className="h-9 rounded bg-white animate-pulse" />
+          <div className="h-56 rounded bg-white animate-pulse" />
         </div>
       ) : (
         <>
@@ -103,21 +103,21 @@ export default function LetterEditor({ request, onDone }) {
               type="button"
               onClick={resetToTemplate}
               disabled={busy}
-              className="mt-5 flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 disabled:opacity-50">
+              className="mt-5 flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 disabled:opacity-50">
               <RotateCcw size={13} /> Reset to template
             </button>
             <button
               type="button"
               onClick={() => setPreview(p => !p)}
               disabled={busy}
-              className="mt-5 flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 disabled:opacity-50">
+              className="mt-5 flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 disabled:opacity-50">
               {preview ? <EyeOff size={13} /> : <Eye size={13} />}
               {preview ? 'Edit letter' : 'Preview'}
             </button>
           </div>
 
           {preview ? (
-            <div className="bg-white border border-gray-200 rounded-xl p-5 max-h-96 overflow-y-auto shadow-sm">
+            <div className="bg-white border border-gray-200 rounded p-5 max-h-96 overflow-y-auto shadow-sm">
               <p className="text-xs text-gray-400 mb-3">Preview — the final PDF uses the official GSSS college letterhead with the title "To Whom It May Concern", followed by this letter body and your signature block.</p>
               <pre className="whitespace-pre-wrap font-serif text-sm text-gray-800 leading-relaxed">{letter}</pre>
             </div>
@@ -161,7 +161,7 @@ export default function LetterEditor({ request, onDone }) {
               type="button"
               onClick={() => decide('approved')}
               disabled={busy}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white flex-1 min-w-[170px] flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
+              className="bg-emerald-500 hover:bg-emerald-600 text-white flex-1 min-w-[170px] flex items-center justify-center gap-1.5 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50">
               <CheckCircle size={14} />
               {submitting === 'approved' ? 'Generating PDF…' : 'Approve & Generate LOR'}
             </button>

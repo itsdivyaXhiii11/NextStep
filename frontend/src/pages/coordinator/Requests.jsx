@@ -254,7 +254,7 @@ export default function CoordRequests() {
                   type="button"
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page <= 1 || loading}
-                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                  className="p-1.5 rounded-sm border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
                   <ChevronLeft size={15} />
                 </button>
                 <span className="text-xs text-gray-500 px-2">Page {page} of {totalPages}</span>
@@ -262,7 +262,7 @@ export default function CoordRequests() {
                   type="button"
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page >= totalPages || loading}
-                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                  className="p-1.5 rounded-sm border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
                   <ChevronRight size={15} />
                 </button>
               </div>
@@ -286,7 +286,7 @@ export default function CoordRequests() {
                     </h3>
                   </div>
                   <button type="button" onClick={closeSelected}
-                    className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                    className="p-1.5 rounded-sm text-gray-400 hover:bg-gray-100 hover:text-gray-600">
                     <X size={15} />
                   </button>
                 </div>
@@ -309,7 +309,7 @@ export default function CoordRequests() {
                     { label: 'Program', value: selected.program_name },
                     { label: 'Faculty', value: selected.faculty?.name },
                   ].map(f => (
-                    <div key={f.label} className="bg-gray-50 rounded-xl px-3 py-2">
+                    <div key={f.label} className="bg-gray-50 rounded px-3 py-2">
                       <p className="text-[10px] uppercase tracking-wide text-gray-400">{f.label}</p>
                       <p className="text-xs font-medium text-gray-800 mt-0.5 break-words">{f.value || '—'}</p>
                     </div>
@@ -319,14 +319,14 @@ export default function CoordRequests() {
                 {selected.additional_info && (
                   <div>
                     <p className="text-xs text-gray-400 mb-1">Additional information</p>
-                    <p className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3 whitespace-pre-wrap">{selected.additional_info}</p>
+                    <p className="text-sm text-gray-600 bg-gray-50 rounded p-3 whitespace-pre-wrap">{selected.additional_info}</p>
                   </div>
                 )}
 
                 {selected.faculty_remarks && (
                   <div>
                     <p className="text-xs text-gray-400 mb-1">Faculty remarks</p>
-                    <p className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3 italic whitespace-pre-wrap">"{selected.faculty_remarks}"</p>
+                    <p className="text-sm text-gray-600 bg-gray-50 rounded p-3 italic whitespace-pre-wrap">"{selected.faculty_remarks}"</p>
                   </div>
                 )}
 
@@ -345,19 +345,19 @@ export default function CoordRequests() {
                 <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
                   {selected.sop_url && (
                     <a href={selected.sop_url} target="_blank" rel="noreferrer"
-                      className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-lg">
+                      className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-sm">
                       <ExternalLink size={11} /> SOP
                     </a>
                   )}
                   {selected.resume_url && (
                     <a href={selected.resume_url} target="_blank" rel="noreferrer"
-                      className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-lg">
+                      className="text-xs flex items-center gap-1 text-primary bg-primary-soft px-2.5 py-1.5 rounded-sm">
                       <ExternalLink size={11} /> Resume
                     </a>
                   )}
                   {selected.pdf_url && (
                     <a href={selected.pdf_url} target="_blank" rel="noreferrer"
-                      className="text-xs flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg">
+                      className="text-xs flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-sm">
                       <ExternalLink size={11} /> LOR PDF
                     </a>
                   )}
@@ -377,7 +377,7 @@ export default function CoordRequests() {
                     ].map(({ kind, label, icon: Icon }) => {
                       const doc = selected.documents?.[kind]
                       return (
-                        <div key={kind} className={`rounded-xl border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+                        <div key={kind} className={`rounded border px-3 py-2.5 ${doc ? 'border-emerald-100 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
                           <div className="flex items-center gap-2">
                             <Icon size={14} className={doc ? 'text-emerald-600' : 'text-slate-400'} />
                             <p className="text-xs font-semibold text-slate-700">{label}</p>
@@ -401,7 +401,7 @@ export default function CoordRequests() {
                                 <button
                                   type="button"
                                   onClick={() => setPreview({ request: selected, kind })}
-                                  className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-medium hover:bg-emerald-100 transition-colors"
+                                  className="text-[11px] inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-sm font-medium hover:bg-emerald-100 transition-colors"
                                 >
                                   <Eye size={10} /> Preview
                                 </button>
@@ -409,7 +409,7 @@ export default function CoordRequests() {
                                   type="button"
                                   onClick={() => handleDownload(selected, kind)}
                                   disabled={downloadingKey === `${selected.id}:${kind}`}
-                                  className="text-[11px] inline-flex items-center gap-1 text-slate-700 bg-white border border-slate-200 px-2 py-1 rounded-lg font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
+                                  className="text-[11px] inline-flex items-center gap-1 text-slate-700 bg-white border border-slate-200 px-2 py-1 rounded-sm font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
                                 >
                                   {downloadingKey === `${selected.id}:${kind}`
                                     ? <Loader2 size={10} className="animate-spin" />
@@ -420,7 +420,7 @@ export default function CoordRequests() {
                             <button
                               type="button"
                               onClick={() => setDocModal({ request: selected, kind })}
-                              className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-lg hover:bg-primary-soft transition-colors"
+                              className="text-[11px] inline-flex items-center gap-1 font-semibold text-primary border border-primary/30 px-2 py-1 rounded-sm hover:bg-primary-soft transition-colors"
                             >
                               <Upload size={10} /> {doc ? 'Replace on behalf' : 'Upload on behalf'}
                             </button>

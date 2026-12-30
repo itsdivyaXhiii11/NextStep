@@ -70,14 +70,14 @@ function Modal({ title, subtitle, onClose, children, maxWidth = 'max-w-lg', busy
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
       onClick={() => { if (!busy) onClose() }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden`}
+        className={`w-full ${maxWidth} max-h-[90vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden`}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100">
@@ -89,7 +89,7 @@ function Modal({ title, subtitle, onClose, children, maxWidth = 'max-w-lg', busy
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+            className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
             aria-label="Close"
           >
             <X size={18} />
@@ -330,7 +330,7 @@ export default function CoordUsers() {
         {/* Scope header */}
         <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded bg-primary-soft text-primary flex items-center justify-center shrink-0">
               <ShieldCheck size={18} />
             </div>
             <div className="min-w-0">
@@ -397,7 +397,7 @@ export default function CoordUsers() {
         {/* Tabs + batch chips */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex bg-white rounded-2xl p-1 border border-slate-200/80 shadow-sm">
+            <div className="inline-flex bg-white rounded p-1 border border-slate-200/80 shadow-sm">
               {[
                 { value: 'student', label: 'Students', icon: GraduationCap },
                 { value: 'faculty', label: 'Faculty', icon: Users },
@@ -409,7 +409,7 @@ export default function CoordUsers() {
                     key={item.value}
                     type="button"
                     onClick={() => setTab(item.value)}
-                    className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl transition-all ${
+                    className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded transition-all ${
                       active ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:text-primary hover:bg-primary-soft/50'
                     }`}
                   >
@@ -484,7 +484,7 @@ export default function CoordUsers() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded-xl px-3 py-2.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded px-3 py-2.5"
               >
                 <X size={13} /> Clear
               </button>
@@ -499,7 +499,7 @@ export default function CoordUsers() {
         {loading ? (
           <div className="card p-4 space-y-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-12 rounded-2xl bg-slate-50 animate-pulse" />
+              <div key={i} className="h-12 rounded bg-slate-50 animate-pulse" />
             ))}
           </div>
         ) : loadError ? null : (
@@ -523,7 +523,7 @@ export default function CoordUsers() {
                     <tr key={user.id} className="hover:bg-slate-50/60 transition-colors align-middle">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center text-[11px] font-semibold shrink-0">
+                          <span className="w-9 h-9 rounded bg-primary-soft text-primary flex items-center justify-center text-[11px] font-semibold shrink-0">
                             {avatarText(user.name)}
                           </span>
                           <div className="min-w-0">
@@ -551,7 +551,7 @@ export default function CoordUsers() {
                           <button
                             type="button"
                             onClick={() => openEdit(user)}
-                            className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-primary hover:border-primary/30 hover:bg-primary-soft/40 transition-colors"
+                            className="p-2 rounded border border-slate-200 text-slate-500 hover:text-primary hover:border-primary/30 hover:bg-primary-soft/40 transition-colors"
                             title={`Edit ${user.name}`}
                             aria-label={`Edit ${user.name}`}
                           >
@@ -560,7 +560,7 @@ export default function CoordUsers() {
                           <button
                             type="button"
                             onClick={() => openDelete(user)}
-                            className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                            className="p-2 rounded border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
                             title={`Delete ${user.name}`}
                             aria-label={`Delete ${user.name}`}
                           >
@@ -616,7 +616,7 @@ export default function CoordUsers() {
         >
           <form onSubmit={submitForm} className="p-5 space-y-4" noValidate>
             {formError && (
-              <div className="flex items-start gap-2 rounded-2xl border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
+              <div className="flex items-start gap-2 rounded border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
                 <AlertCircle size={14} className="mt-0.5 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -624,7 +624,7 @@ export default function CoordUsers() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
-                <label className="form-label" htmlFor="user-name">Full name <span className="text-rose-400">*</span></label>
+                <label className="form-label" htmlFor="user-name">Full name <span className="text-status-rejected">*</span></label>
                 <div className="relative">
                   <Users size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -640,7 +640,7 @@ export default function CoordUsers() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="form-label" htmlFor="user-email">Email address <span className="text-rose-400">*</span></label>
+                <label className="form-label" htmlFor="user-email">Email address <span className="text-status-rejected">*</span></label>
                 <div className="relative">
                   <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -673,7 +673,7 @@ export default function CoordUsers() {
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="user-branch">Branch <span className="text-rose-400">*</span></label>
+                    <label className="form-label" htmlFor="user-branch">Branch <span className="text-status-rejected">*</span></label>
                     <select
                       id="user-branch"
                       className="form-select text-sm"
@@ -686,7 +686,7 @@ export default function CoordUsers() {
                   </div>
 
                   <div>
-                    <label className="form-label" htmlFor="user-batch">Batch <span className="text-rose-400">*</span></label>
+                    <label className="form-label" htmlFor="user-batch">Batch <span className="text-status-rejected">*</span></label>
                     <div className="relative">
                       <CalendarDays size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <select
@@ -721,7 +721,7 @@ export default function CoordUsers() {
               ) : (
                 <>
                   <div>
-                    <label className="form-label" htmlFor="user-designation">Designation <span className="text-rose-400">*</span></label>
+                    <label className="form-label" htmlFor="user-designation">Designation <span className="text-status-rejected">*</span></label>
                     <input
                       id="user-designation"
                       className="form-input text-sm"
@@ -848,8 +848,8 @@ export default function CoordUsers() {
           maxWidth="max-w-md"
         >
           <div className="p-5 space-y-4">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-white text-slate-500 border border-slate-200 flex items-center justify-center text-xs font-semibold shrink-0">
+            <div className="rounded border border-slate-100 bg-slate-50/70 p-4 flex items-center gap-3">
+              <span className="w-10 h-10 rounded bg-white text-slate-500 border border-slate-200 flex items-center justify-center text-xs font-semibold shrink-0">
                 {avatarText(deleteTarget.name)}
               </span>
               <div className="min-w-0">
@@ -864,7 +864,7 @@ export default function CoordUsers() {
             </p>
 
             {deleteError && (
-              <div className="flex items-start gap-2 rounded-2xl border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
+              <div className="flex items-start gap-2 rounded border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
                 <AlertCircle size={14} className="mt-0.5 shrink-0" />
                 <span>{deleteError}</span>
               </div>

@@ -255,14 +255,14 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-light-scrim/40 backdrop-blur-sm p-3 sm:p-5"
       onClick={close}
       role="dialog"
       aria-modal="true"
       aria-label="Bulk import students"
     >
       <div
-        className="w-full max-w-3xl max-h-[92vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-3xl max-h-[92vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100">
@@ -276,7 +276,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
             type="button"
             onClick={close}
             disabled={saving}
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+            className="p-2 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
             aria-label="Close"
           >
             <X size={18} />
@@ -286,7 +286,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
         <div className="overflow-y-auto">
           {result ? (
             <div className="p-5 space-y-4">
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 flex items-start gap-3">
+              <div className="rounded border border-emerald-100 bg-emerald-50/60 p-4 flex items-start gap-3">
                 <CheckCircle size={18} className="text-emerald-600 mt-0.5 shrink-0" />
                 <div>
                   <p className="text-sm font-semibold text-emerald-900">{result.message}</p>
@@ -302,8 +302,8 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                   { label: 'Updated', value: result.summary?.updated || 0, icon: RefreshCw, color: 'text-primary bg-primary-soft' },
                   { label: 'Failed', value: result.summary?.failed || 0, icon: AlertCircle, color: 'text-rose-600 bg-rose-50' },
                 ].map(card => (
-                  <div key={card.label} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5">
-                    <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${card.color}`}>
+                  <div key={card.label} className="rounded border border-slate-100 bg-slate-50/60 p-3.5">
+                    <span className={`w-8 h-8 rounded flex items-center justify-center ${card.color}`}>
                       <card.icon size={15} />
                     </span>
                     <p className="text-2xl font-display font-semibold text-slate-900 mt-2">{card.value}</p>
@@ -313,7 +313,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
               </div>
 
               {result.credentials?.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                <div className="rounded border border-slate-200 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-slate-800">New student credentials</p>
@@ -325,7 +325,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                       <Download size={14} /> Download credentials CSV
                     </button>
                   </div>
-                  <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-100">
+                  <div className="max-h-40 overflow-y-auto rounded border border-slate-100">
                     <table className="w-full text-xs">
                       <thead className="bg-slate-50 text-slate-400 text-left">
                         <tr>
@@ -352,7 +352,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
               )}
 
               {result.results?.some(r => r.status === 'failed') && (
-                <div className="rounded-2xl border border-rose-100 bg-rose-50/50 p-4">
+                <div className="rounded border border-rose-100 bg-rose-50/50 p-4">
                   <p className="text-sm font-semibold text-rose-800">Rows that were not imported</p>
                   <div className="mt-2 max-h-48 overflow-y-auto space-y-1.5">
                     {result.results.filter(r => r.status === 'failed').map(r => (
@@ -372,7 +372,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
           ) : (
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
               {error && (
-                <div className="flex items-start gap-2 rounded-2xl border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
+                <div className="flex items-start gap-2 rounded border border-rose-100 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-700" role="alert">
                   <AlertCircle size={14} className="mt-0.5 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -380,7 +380,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
 
               <div className="grid sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="form-label" htmlFor="bulk-batch">Batch to import <span className="text-rose-400">*</span></label>
+                  <label className="form-label" htmlFor="bulk-batch">Batch to import <span className="text-status-rejected">*</span></label>
                   <input
                     id="bulk-batch"
                     type="text"
@@ -429,7 +429,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <div className="rounded border border-slate-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-800">Student dataset</p>
@@ -455,7 +455,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                   Expected columns
                 </button>
                 {showHelp && (
-                  <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 rounded-xl px-3 py-2">
+                  <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 rounded px-3 py-2">
                     First row must be headers: <span className="font-mono">name, email, usn, phone, branch, batch</span>.
                     Only name and email are required. <span className="font-mono">phone</span> accepts mobile numbers.
                     <span className="font-mono"> branch</span> is optional when a default branch is selected.
@@ -499,7 +499,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                       )}
                     </div>
 
-                    <div className="max-h-52 overflow-auto rounded-xl border border-slate-100">
+                    <div className="max-h-52 overflow-auto rounded border border-slate-100">
                       <table className="w-full text-xs min-w-[620px]">
                         <thead className="bg-slate-50 text-slate-400 text-left sticky top-0">
                           <tr>
@@ -530,7 +530,7 @@ export default function BulkImportModal({ scope, onClose, onImported }) {
                     )}
 
                     {rowErrors.length > 0 && (
-                      <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-3 max-h-28 overflow-y-auto space-y-1">
+                      <div className="rounded border border-rose-100 bg-rose-50/50 p-3 max-h-28 overflow-y-auto space-y-1">
                         {rowErrors.slice(0, 20).map((msg, i) => (
                           <p key={i} className="text-[11px] text-rose-700">{msg}</p>
                         ))}

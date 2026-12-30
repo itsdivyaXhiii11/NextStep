@@ -153,27 +153,27 @@ export default function AdminUsers() {
       <div className="space-y-4">
 
         {/* Read-only header */}
-        <div className="card p-5 bg-gradient-to-r from-slate-800 to-slate-700 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-              <Eye size={18} className="text-slate-200" />
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex items-start gap-gutter-sm">
+            <div className="w-10 h-10 rounded-sm bg-role-admin-container text-role-admin flex items-center justify-center shrink-0">
+              <Eye size={18} />
             </div>
-            <div>
-              <p className="text-slate-300 text-xs uppercase tracking-[0.16em] font-semibold">Admin view</p>
-              <h2 className="font-display text-xl font-semibold">User Directory</h2>
-              <p className="text-slate-300 text-sm mt-0.5">
+            <div className="flex flex-col gap-gutter-xs min-w-0">
+              <span className="font-label text-label-sm uppercase tracking-[0.14em] text-role-admin">Admin view</span>
+              <h2 className="font-headline text-headline-md text-light-on-surface">User Directory</h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
                 Read-only access to all student, faculty and staff accounts. Account changes are handled by department coordinators.
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/10 border border-white/15 text-slate-100 rounded-xl px-3 py-2 shrink-0 self-start sm:self-auto">
-            <ShieldCheck size={13} /> Read-only
+          <span className="inline-flex items-center gap-1.5 font-label text-label-sm bg-role-admin-container text-role-admin rounded-full px-3 py-1 shrink-0 self-start sm:self-auto">
+            <ShieldCheck size={14} /> Read-only
           </span>
-        </div>
+        </section>
 
         {/* Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap bg-white rounded-2xl p-1 border border-slate-200/80 shadow-sm">
+          <div className="inline-flex flex-wrap bg-white rounded p-1 border border-slate-200/80 shadow-sm">
             {TABS.map(item => {
               const Icon = item.icon
               const active = tab === item.value
@@ -182,7 +182,7 @@ export default function AdminUsers() {
                   key={item.value}
                   type="button"
                   onClick={() => switchTab(item.value)}
-                  className={`inline-flex items-center gap-2 text-sm font-semibold px-3.5 py-2 rounded-xl transition-all ${
+                  className={`inline-flex items-center gap-2 text-sm font-semibold px-3.5 py-2 rounded transition-all ${
                     active ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:text-primary hover:bg-primary-soft/50'
                   }`}
                 >
@@ -269,7 +269,7 @@ export default function AdminUsers() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded-xl px-3 py-2.5"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary border border-slate-200 rounded px-3 py-2.5"
             >
               <X size={13} /> Clear
             </button>
@@ -279,7 +279,7 @@ export default function AdminUsers() {
         {/* Table */}
         {loading ? (
           <div className="card p-4 space-y-3">
-            {[...Array(6)].map((_, i) => <div key={i} className="h-12 rounded-2xl bg-slate-50 animate-pulse" />)}
+            {[...Array(6)].map((_, i) => <div key={i} className="h-12 rounded bg-slate-50 animate-pulse" />)}
           </div>
         ) : error ? (
           <div className="card p-10 text-center">
@@ -303,7 +303,7 @@ export default function AdminUsers() {
                     <tr key={user.id} className="hover:bg-slate-50/60 transition-colors align-middle">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center text-[11px] font-semibold shrink-0">
+                          <span className="w-9 h-9 rounded bg-primary-soft text-primary flex items-center justify-center text-[11px] font-semibold shrink-0">
                             {avatarText(user.name)}
                           </span>
                           <div className="min-w-0">
@@ -331,7 +331,7 @@ export default function AdminUsers() {
                             <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
                               user.role === 'admin'
                                 ? 'bg-slate-100 text-slate-700'
-                                : 'bg-indigo-50 text-indigo-700'
+                                : 'bg-role-student-container text-role-student'
                             }`}>
                               {user.role === 'admin' ? <Shield size={11} /> : <UserCog size={11} />}
                               {ROLE_LABEL[user.role] || user.role}
